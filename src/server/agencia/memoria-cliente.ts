@@ -65,7 +65,8 @@ export function memoriaClienteTexto(m: MemoriaCliente, timezone: string): string
   for (const p of m.proximas) lines.push(`- Tiene una cita agendada el ${fecha(p, timezone, true)}.`);
   if (m.realizadas > 0) lines.push(`- Ya vino ${m.realizadas === 1 ? "a una cita" : `a ${m.realizadas} citas`}.`);
   const ficha = Object.entries(m.ficha ?? {})
-    .filter(([, v]) => v !== null && v !== undefined && v !== "" && typeof v !== "object")
+    // `lectura_al` es la marca interna de «leyó tu chat», no un dato del cliente.
+    .filter(([k, v]) => k !== "lectura_al" && v !== null && v !== undefined && v !== "" && typeof v !== "object")
     .slice(0, FICHA_MAX)
     .map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v).slice(0, 200)}`);
   if (ficha.length) lines.push(`- Datos que ya dio: ${ficha.join("; ")}.`);

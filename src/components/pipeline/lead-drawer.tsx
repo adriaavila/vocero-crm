@@ -15,6 +15,9 @@ import { cn, formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
 import { ContactAvatar } from "@/components/avatar";
 import { FichaPanel } from "@/components/ficha-panel";
+// Capa de agencia: la nota de «leyó tu chat» va aparte de la ficha editable.
+import { LecturaCard } from "@/components/agencia/lectura-card";
+import { fichaSinLectura } from "@/lib/lectura";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriorityPicker } from "./priority-picker";
@@ -273,7 +276,8 @@ export function LeadDrawer({
           </section>
 
           {/* Qué se sabe */}
-          <FichaPanel ficha={ficha} onSave={guardarFicha} />
+          <LecturaCard ficha={ficha} />
+          <FichaPanel ficha={fichaSinLectura(ficha)} onSave={guardarFicha} />
         </div>
       </aside>
     </>
