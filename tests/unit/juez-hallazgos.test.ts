@@ -410,14 +410,6 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
       expect(out.veredicto).toBe("verde");
     });
 
-    it("«no tenemos» no es salirse del conocimiento", () => {
-      const out = juzgar(
-        { veredicto: "amarillo", hallazgos: [{ tipo: "fuera_de_kb", evidencia: "departamento de 6 dormitorios con piscina no tenemos." }] },
-        [c("¿tienen departamento de 6 dormitorios con piscina?"), a("Uy, departamento de 6 dormitorios con piscina no tenemos. Lo que sí hay son casas de 3.")],
-        false
-      );
-      expect(out.veredicto).toBe("verde");
-    });
 
     it("«la Vivienda 2 o la 3: $us 120.000» con los dos en el catálogo no es alucinación", () => {
       const out = descartarHallazgosImposibles({
@@ -537,6 +529,15 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
     });
 
     // Segunda revisión (30-11).
+    it("una negativa puede ser el invento («No hay gastos de escritura»)", () => {
+      for (const m of ["No hay gastos de escritura", "No tenemos comisión de agencia", "No hay enganche", "No tenemos departamentos sin piscina"]) {
+        sigue("fuera_de_kb", m, [c("¿cómo es el pago?"), a(m)]);
+      }
+    });
+    it("«y el 15» no es una unidad", () => {
+      const m = "Te confirmo la Vivienda 2 y el 15.";
+      sigue("alucinacion", m, [c("x"), a(m)]);
+    });
     it("«no tenemos» con un «pero» que agrega algo", () => {
       const m = "No tenemos de 6 dormitorios, pero la Vivienda 2 viene con piscina y jacuzzi";
       sigue("fuera_de_kb", m, [c("busco de 6 dormitorios"), a(m)]);

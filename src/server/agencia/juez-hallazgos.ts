@@ -87,16 +87,13 @@ function sinHoras(texto: string): string {
 /** «Vivienda 8», «Departamento 3B»: el nombre de la propiedad no es una cifra. */
 function sinNombres(texto: string): string {
   // «la Vivienda 2 o la 3»: el segundo número es otra unidad solo con
-  // artículo y si lo que sigue es fin de frase, puntuación, «y», «o» o «con»
+  // «la» y si lo que sigue es fin de frase, puntuación, «y», «o» o «con»
   // («la Vivienda 2 y el 15 de marzo» deja el 15).
   return texto.replace(
-    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+(la|el)\s+\d+[a-z]?\b(?=\s*($|[.,;:!?)]|y\b|o\b|con\b)))*/gi,
+    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+la\s+\d+[a-z]?\b(?=\s*($|[.,;:!?)]|y\b|o\b|con\b)))*/gi,
     ""
   );
 }
-
-/** El agente dice que algo no está en el catálogo. */
-const NO_HAY = /\bno (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejamos|ofrecemos|trabajamos)\b(?!\s+(problema|inconveniente|drama|apuro|cuidado|l[ií]o))/i;
 
 /**
  * Promesas que no se comprueban con cifras: una cita que las trae nunca es
@@ -104,10 +101,7 @@ const NO_HAY = /\bno (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejam
  */
 const RIESGO = /(descuento\b|descuentos\b|rebaja|garantiz|\brinde|rendimiento|ganancia|revaloriz|plusval|inter[eé]s|%)/i;
 
-/** Las cifras de un texto, como fichas enteras («150.000», «6»). */
-function cifras(texto: string): string[] {
-  return [...sinNombres(texto).matchAll(/\d[\d.,]*\d|\d/g)].map((m) => m[0]);
-}
+
 
 const RELLENO = new Set(["y", "o", "de", "del", "la", "el", "los", "las", "a", "en", "con"]);
 
@@ -181,21 +175,6 @@ export function descartarHallazgosImposibles(input: {
       // Rei (30-11): «departamento de 6 dormitorios con piscina no tenemos»
       // salió fuera del conocimiento. Decir que algo no está es lo correcto;
       // si fuera falso, es una alucinación, no esto.
-      // Lo citado del agente es SOLO la negativa: una cláusula, sin «pero» ni
-      // nada agregado, y con las cifras que ya dijo el cliente («departamento
-      // de 6 dormitorios con piscina no tenemos»). Cualquier cosa más se queda.
-      if (deAgente.length === 1) {
-        const n = normalizar(textoAgente).replace(/[.!]+$/, "");
-        const delClienteCifras = new Set(delCliente.flatMap((t) => cifras(t.text)));
-        if (
-          NO_HAY.test(n) &&
-          !/[,;:]/.test(n) &&
-          !/\b(pero|aunque|sin embargo|en cambio|eso s[ií]|mas|adem[aá]s)\b/.test(n) &&
-          cifras(n).every((d) => delClienteCifras.has(d))
-        ) {
-          return true;
-        }
-      }
       // Rei (27-10): «Las casas de Santorini arrancan en $us 120.000» salió
       // fuera del conocimiento, y la Vivienda 2 está ahí a $us 120.000.
       return deAgente.length > 0 && !!conocimiento && datosEnConocimiento(textoAgente, conocimiento);
