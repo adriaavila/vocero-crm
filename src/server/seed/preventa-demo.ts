@@ -50,11 +50,14 @@ export async function seedPreventaDemo(
   db: Db,
   organizationId: string,
   opts: { force?: boolean } = {}
-): Promise<{ unidades: number; conocimiento: number } | "ya_cargada"> {
-  const previas = await db
-    .select({ id: schema.property.id })
+): Promise<{ unidades: number; conocimiento: number } | "ya_cargada" | "catalogo_real"> {
+  const todas = await db
+    .select({ id: schema.property.id, title: schema.property.title })
     .from(schema.property)
-    .where(and(eq(schema.property.organizationId, organizationId), ilike(schema.property.title, `${MARCA}%`)));
+    .where(eq(schema.property.organizationId, organizationId));
+  const previas = todas.filter((p) => p.title?.startsWith(`${TITULO} · `));
+  // Una organización con catálogo propio es un cliente: la demo no se mezcla.
+  if (todas.some((p) => !p.title?.startsWith(`${TITULO} · `) && !p.title?.startsWith("[Demo]"))) return "catalogo_real";
   if (previas.length > 0 && !opts.force) return "ya_cargada";
 
   if (previas.length > 0) {

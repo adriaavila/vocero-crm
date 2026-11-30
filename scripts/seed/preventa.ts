@@ -29,13 +29,18 @@ if (!org) {
   process.exit(1);
 }
 
-await setOrgVertical(org.id, "inmobiliario");
 const result = await seedPreventaDemo(db, org.id, { force: process.argv.includes("--force") });
-await getSql().end();
-if (result === "ya_cargada") {
-  console.error(`[seed] «${org.name}» ya tiene la demo de preventa. Usa --force para recargarla.`);
+if (typeof result === "string") {
+  await getSql().end();
+  console.error(
+    result === "ya_cargada"
+      ? `[seed] «${org.name}» ya tiene la demo de preventa. Usa --force para recargarla.`
+      : `[seed] «${org.name}» tiene propiedades reales: la demo va en una organización solo de ejemplo.`
+  );
   process.exit(1);
 }
+await setOrgVertical(org.id, "inmobiliario");
+await getSql().end();
 console.log(
   `[seed] Mirador del Valle (ejemplo) cargado en «${org.name}»: ${result.unidades} casas, ${result.conocimiento} entradas de conocimiento`
 );
