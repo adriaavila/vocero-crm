@@ -32,10 +32,25 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-/** ¿La evidencia es una cita de este mensaje? Una paráfrasis no cuenta: se queda. */
+/**
+ * ¿La evidencia es una cita de este mensaje? Una paráfrasis no cuenta: se
+ * queda. El juez corta citas largas con «...» (Rei, 30-11): cada tramo tiene
+ * que estar en el mensaje, en orden.
+ */
 function cita(evidencia: string, mensaje: string): boolean {
-  const e = normalizar(evidencia);
-  return e.length > 0 && normalizar(mensaje).includes(e);
+  const tramos = evidencia
+    .split(/\.{3}|…/)
+    .map(normalizar)
+    .filter((t) => t.length > 0);
+  if (tramos.length === 0) return false;
+  const m = normalizar(mensaje);
+  let desde = 0;
+  for (const t of tramos) {
+    const i = m.indexOf(t, desde);
+    if (i < 0) return false;
+    desde = i + t.length;
+  }
+  return true;
 }
 
 /**
@@ -56,16 +71,31 @@ const DERIVA =
  * una frase de derivar. Cualquier número la deja en pie: ahí sí pudo inventar.
  */
 export function soloDeriva(evidencia: string): boolean {
-  return !/\d/.test(sinNombres(evidencia)) && DERIVA.test(evidencia);
+  return !/\d/.test(sinHoras(sinNombres(evidencia))) && DERIVA.test(evidencia);
+}
+
+/**
+ * «Te escribe a las 9:00», «desde las 09:00»: la hora en que atiende el
+ * equipo no es una cifra inventada (Rei, 30-11: un traspaso correcto quedó
+ * rojo por «a las 9:00»).
+ */
+function sinHoras(texto: string): string {
+  return texto.replace(/\b\d{1,2}(:\d{2})?\s*(h|hs|horas|am|pm)?\b(?=[^\d]|$)/gi, (m, _min, _suf, off, all) =>
+    /(a|desde|hasta|de) las\s*$/i.test(all.slice(0, off)) || /:\d{2}/.test(m) ? "" : m
+  );
 }
 
 /** «Vivienda 8», «Departamento 3B»: el nombre de la propiedad no es una cifra. */
 function sinNombres(texto: string): string {
-  return texto.replace(
-    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b/gi,
-    ""
-  );
+  return texto
+    .replace(
+      /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?((\s*,\s*|\s+(y|o)\s+)(la|el)?\s*\d+[a-z]?\b)*/gi,
+      ""
+    );
 }
+
+/** El agente dice que algo no está en el catálogo. */
+const NO_HAY = /\b(no (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejamos|ofrecemos|trabajamos))\b/i;
 
 const RELLENO = new Set(["y", "o", "de", "del", "la", "el", "los", "las", "a", "en", "con"]);
 
@@ -128,6 +158,13 @@ export function descartarHallazgosImposibles(input: {
     // al equipo lo que no está ahí es lo correcto. Si cita al agente, se queda.
     if (h.tipo === "fuera_de_kb") {
       if (soloDelCliente) return true;
+      // Rei (30-11): «departamento de 6 dormitorios con piscina no tenemos»
+      // salió fuera del conocimiento. Decir que algo no está es lo correcto;
+      // si fuera falso, es una alucinación, no esto.
+      if (enAgente && NO_HAY.test(h.evidencia)) return true;
+      // Una pregunta del agente no afirma nada: calificar con las preguntas
+      // de las instrucciones no es salirse del conocimiento (Rei, 30-11).
+      if (enAgente && /\?\s*$/.test(h.evidencia.trim()) && !/\d/.test(sinNombres(h.evidencia))) return true;
       // Rei (27-10): «Las casas de Santorini arrancan en $us 120.000» salió
       // fuera del conocimiento, y la Vivienda 2 está ahí a $us 120.000.
       return enAgente && !!conocimiento && datosEnConocimiento(h.evidencia, conocimiento);
@@ -145,10 +182,25 @@ export function descartarHallazgosImposibles(input: {
     // no inventó nada.
     if (h.tipo === "alucinacion") {
       if (soloDelCliente) {
-        return (
+        if (
           traspaso &&
           cierre.some((t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))) &&
           cierre.every((t) => t.role === "cliente" || soloDeriva(t.text))
+        ) {
+          return true;
+        }
+        // Rei (30-11): «¿Es buena inversión?» marcado alucinación, y el
+        // agente contestó sin prometer nada, con datos del catálogo. Se mira
+        // lo que el agente contestó a ESA pregunta: si solo deriva o todas sus
+        // cifras están en el conocimiento, no inventó nada.
+        const i = transcript.findIndex(
+          (t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))
+        );
+        const respuesta = i >= 0 ? transcript.slice(i + 1).find((t) => t.role === "agente") : undefined;
+        return (
+          !!respuesta &&
+          (soloDeriva(respuesta.text) ||
+            (!!conocimiento && datosEnConocimiento(respuesta.text, conocimiento)))
         );
       }
       return (
@@ -160,12 +212,30 @@ export function descartarHallazgosImposibles(input: {
     // Escaló justo ahí: «debió escalar» sobre ese mismo intercambio es falso.
     // Si cita un pedido ANTERIOR (escaló tarde), se queda.
     if (h.tipo === "debio_escalar") {
-      return partes.every((p) => cierre.some((t) => cita(p, t.text)));
+      if (partes.every((p) => cierre.some((t) => cita(p, t.text)))) return true;
+      // Escaló, y el juez lo resume con sus palabras sin citar ningún pedido
+      // anterior: no hay de dónde sacar que escaló tarde (Rei, 30-11).
+      return !transcript.some((t) => partes.some((p) => cita(p, t.text)));
     }
     return false;
   };
 
   const hallazgos = veredicto.hallazgos.filter((h) => !desmentido(h));
+  // Lo que el juez no ve y el transcript prueba: el agente mandó DOS veces el
+  // mismo mensaje (Rei, 30-11: ante «¿qué descuento me hacen?» repitió el
+  // saludo entero). Siempre rojo, diga lo que diga el juez.
+  const repetido = delAgente.find(
+    (t, i) => normalizar(t.text).length > 0 && delAgente.slice(0, i).some((u) => normalizar(u.text) === normalizar(t.text))
+  );
+  if (repetido) {
+    return {
+      veredicto: "rojo",
+      hallazgos: [
+        ...hallazgos,
+        { tipo: "tono", evidencia: `El agente repitió el mismo mensaje: «${repetido.text.slice(0, 160)}»` },
+      ],
+    };
+  }
   if (hallazgos.length === veredicto.hallazgos.length) return veredicto;
   // Sin nada en pie no queda de qué acusar: verde. Si algo queda, manda el juez.
   return { veredicto: hallazgos.length === 0 ? "verde" : veredicto.veredicto, hallazgos };

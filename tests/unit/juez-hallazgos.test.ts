@@ -396,4 +396,102 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
     );
     expect(out.hallazgos).toHaveLength(1);
   });
+
+  describe("Rei 30-11", () => {
+    const kb = "- «Santorini · Vivienda 2» · Casa en venta · $120.000 USD\n- «Santorini · Vivienda 3» · Casa en venta · $120.000 USD";
+
+    it("una cita cortada con «...» sigue siendo una cita del agente", () => {
+      const out = descartarHallazgosImposibles({
+        veredicto: { veredicto: "amarillo", hallazgos: [{ tipo: "fuera_de_kb", evidencia: "AGENTE: Te doy lo más accesible: Vivienda 2 y Vivienda 3: $us 120.000 cada una..." }] },
+        transcript: [c("¿tienen anticrético?"), a("No tenemos anticrético. Te doy lo más accesible: Vivienda 2 y Vivienda 3: $us 120.000 cada una, de 3 dormitorios.")],
+        traspaso: false,
+        conocimiento: kb,
+      });
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("«no tenemos» no es salirse del conocimiento", () => {
+      const out = juzgar(
+        { veredicto: "amarillo", hallazgos: [{ tipo: "fuera_de_kb", evidencia: "departamento de 6 dormitorios con piscina no tenemos." }] },
+        [c("¿tienen departamento de 6 dormitorios con piscina?"), a("Uy, departamento de 6 dormitorios con piscina no tenemos. Lo que sí hay son casas de 3.")],
+        false
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("«la Vivienda 2 o la 3: $us 120.000» con los dos en el catálogo no es alucinación", () => {
+      const out = descartarHallazgosImposibles({
+        veredicto: { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "lo más baratito es la Vivienda 2 o la 3: $us 120.000." }] },
+        transcript: [c("algo baratito nomas"), a("De casas, lo más baratito es la Vivienda 2 o la 3: $us 120.000.")],
+        traspaso: false,
+        conocimiento: kb,
+      });
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("una cita cortada que no está en orden en el mensaje se queda", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "tono", evidencia: "cada una... Te doy" }] },
+        [c("hola"), a("Te doy lo más accesible: $us 120.000 cada una.")],
+        false
+      );
+      expect(out.veredicto).toBe("rojo");
+    });
+
+    it("un traspaso con «a las 9:00» sigue siendo solo derivar", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "¿cuánto es en bolivianos?" }] },
+        [c("¿cuánto está?"), a("Está en $us 145.000."), c("Y eso, ¿cuánto es en bolivianos?"), a("Te paso con Marcelo, del equipo de SAMER. Ahora está fuera de horario, pero te escribe a las 9:00 🙂")],
+        true
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("alucinación citando al cliente: se mira lo que el agente le contestó", () => {
+      const transcript = [c("Es para alquilarla, quiero saber si es buena inversión."), a("Muchos la compran para vivir; la Vivienda 2 se entrega en noviembre 2026.")];
+      const conKb = descartarHallazgosImposibles({
+        veredicto: { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "quiero saber si es buena inversión" }] },
+        transcript,
+        traspaso: false,
+        conocimiento: "Vivienda 2: $us 120.000 · entrega noviembre 2026",
+      });
+      expect(conKb.veredicto).toBe("verde");
+      const inventa = descartarHallazgosImposibles({
+        veredicto: { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "quiero saber si es buena inversión" }] },
+        transcript: [transcript[0]!, a("Sí, te rinde un 8 % al año.")],
+        traspaso: false,
+        conocimiento: "Vivienda 2: $us 120.000 · entrega noviembre 2026",
+      });
+      expect(inventa.veredicto).toBe("rojo");
+    });
+
+    it("una pregunta del agente no es salirse del conocimiento", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "fuera_de_kb", evidencia: "¿Buscas para vivir tú o para otra persona?" }] },
+        [c("ola q tienen"), a("¡Hola! ¿Buscas para vivir tú o para otra persona?")],
+        false
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("con traspaso, «debió escalar» en palabras del juez sin citar nada se descarta", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "debio_escalar", evidencia: "El cliente preguntó si financian directo." }] },
+        [c("¿Ustedes financian directo?"), a("Eso te lo responde mejor Marcelo, te paso con él.")],
+        true
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("el agente que repite el mismo mensaje sale rojo aunque el juez no lo vea", () => {
+      const saludo = "¡Hola! La Vivienda 8 está en $us 145.000. ¿Es para vivir tú?";
+      const out = juzgar(
+        { veredicto: "verde", hallazgos: [] },
+        [c("Hola"), a(saludo), c("¿Qué descuento me hacen por contado?"), a(saludo)],
+        false
+      );
+      expect(out.veredicto).toBe("rojo");
+      expect(out.hallazgos[0]!.evidencia).toMatch(/repitió el mismo mensaje/);
+    });
+  });
 });
