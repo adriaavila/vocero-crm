@@ -5,6 +5,8 @@ import { scoped } from "@/lib/db/tenant";
 import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-history";
 import { memoriaParaPrompt } from "@/server/agencia/memoria-cliente";
 import { catalogoParaPrompt } from "@/server/agencia/catalogo-agente";
+import { resumenMontos, SALIDA_SEGURA } from "@/server/agencia/cortafuegos-precios";
+import { revisarMontos } from "@/server/agencia/revisar-montos";
 import { historialParaAgente } from "@/server/agencia/oir-y-ver";
 import { getEnv, isNeaBrain } from "@/lib/env";
 import { chatJson, type ChatMessage } from "@/lib/ai";
@@ -418,6 +420,23 @@ async function runReiAgentTurn(conversationId: string): Promise<void> {
             reason: "palabra prohibida",
             farewell: mensajeAlPasar(profile.escalationRules) ?? DESPEDIDA_SIN_PROHIBIDAS,
           };
+  }
+
+  // Fork — cortafuegos de precios (`server/agencia/cortafuegos-precios`): un
+  // monto con moneda que no sale del catálogo, el conocimiento o el cliente no
+  // sale; lo confirma una persona. Sin vertical inmobiliario, `null`: allok no
+  // cambia.
+  const textoAccion = textoDe(action);
+  const montos = textoAccion
+    ? await revisarMontos(organizationId, conversationId, textoAccion)
+    : null;
+  if (montos && !montos.ok) {
+    await appendLeadNote(
+      organizationId,
+      conversation.contactId,
+      `El agente quiso citar un monto que no sale del catálogo (${resumenMontos(montos.noVerificados)}); se pasó a una persona.`
+    );
+    action = { action: "handoff", reason: "monto no verificado", farewell: SALIDA_SEGURA };
   }
 
   // 015 — Agenda. Un fallo del motor degrada el turno (el agente responde sin

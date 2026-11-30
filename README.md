@@ -8,7 +8,7 @@ Código: [github.com/adriaavila/vocero-crm](https://github.com/adriaavila/vocero
 
 - Responde bien: Laboratorio X → Y → Z sobre 100 en tres corridas.
 - Con compradores reales: N conversaciones, mediana de S segundos, N visitas.
-- Nunca inventa un precio: USD y Bs salen del catálogo, con cambio y fecha.
+- Nunca inventa un precio: un monto que no sale del catálogo no se envía; lo confirma una persona.
 
 ## Qué existía y qué hice en el hackathon
 

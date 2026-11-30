@@ -8,6 +8,8 @@ import {
   prometeTraspaso,
   reglasPasanVisitas,
 } from "@/server/agencia/accion-del-agente";
+import { resumenMontos, SALIDA_SEGURA } from "@/server/agencia/cortafuegos-precios";
+import { revisarMontos } from "@/server/agencia/revisar-montos";
 import {
   DESPEDIDA_SIN_PROHIBIDAS,
   palabrasProhibidas,
@@ -31,7 +33,12 @@ export type Revision = {
   text: string | null;
   /** Si después de mandarlo la conversación pasa a una persona, y por qué. */
   traspaso: "cliente" | "modelo" | null;
-  motivo?: "palabra_prohibida" | "visita_a_persona" | "traspaso_prometido" | "herramienta_en_texto";
+  motivo?:
+    | "palabra_prohibida"
+    | "visita_a_persona"
+    | "traspaso_prometido"
+    | "herramienta_en_texto"
+    | "monto_no_verificado";
 };
 
 /** PURA: sin BD. */
@@ -99,10 +106,21 @@ export async function revisarSalidaDe(
   ]);
   const perfil = perfiles[0];
   const ultima = entrantes[0];
-  return revisarSalida({
+  const revision = revisarSalida({
     text,
     ultimaDelCliente: ultima?.text ?? ultima?.transcript ?? "",
     instructions: perfil?.instructions,
     escalationRules: perfil?.escalationRules,
   });
+  if (revision.text === null) return revision;
+
+  // Cortafuegos de precios (`cortafuegos-precios`): un monto con moneda que no
+  // sale del catálogo, el conocimiento o el propio cliente no sale; lo
+  // confirma una persona.
+  const montos = await revisarMontos(organizationId, conversationId, revision.text);
+  if (montos && !montos.ok) {
+    console.warn(`[guardia] monto no verificado (${conversationId}): ${resumenMontos(montos.noVerificados)}`);
+    return { text: SALIDA_SEGURA, traspaso: "modelo", motivo: "monto_no_verificado" };
+  }
+  return revision;
 }
