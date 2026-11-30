@@ -6,20 +6,21 @@ Código: [github.com/adriaavila/vocero-crm](https://github.com/adriaavila/vocero
 
 ## Qué demuestra
 
-- Responde bien: Laboratorio X → Y → Z sobre 100 en tres corridas.
-- Con compradores reales: N conversaciones, mediana de S segundos, N visitas.
+- Responde bien: el Laboratorio lo prueba con 11 compradores simulados, 4 de
+  ellos bolivianos. Puntaje: `<puntaje>` sobre 100.
 - Nunca inventa un precio: un monto que no sale del catálogo no se envía; lo confirma una persona.
 
 ## Qué existía y qué hice en el hackathon
 
 - Ya existía: Rei multi-tenant, catálogo, matching, agenda, Laboratorio.
-- En el hackathon: 4 personas bolivianas en el Laboratorio, Santorini
-  configurado, piloto en su número real y tres corridas medidas.
+- En el hackathon: el cortafuegos de precios y 4 compradores bolivianos en el
+  Laboratorio (sin crédito del banco, precio en bolivianos, anticrético y
+  descuento por pagar al contado).
 
 ## Cómo está hecho
 
-- El modelo redacta, el CRM garantiza: acciones cerradas, matching
-  determinístico, agenda inviolable, cerebro Nea sin estado.
+- El modelo redacta, el CRM garantiza: acciones cerradas, precios solo del
+  catálogo, matching determinístico, agenda inviolable, cerebro Nea sin estado.
 - Cada agencia aislada por `organization_id`; nada se entrena entre clientes.
 
 ```mermaid
