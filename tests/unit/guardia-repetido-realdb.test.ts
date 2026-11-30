@@ -77,7 +77,7 @@ describeReal("mensaje repetido — Postgres real", { timeout: 30_000 }, () => {
   });
 
   it("lo que mandó una persona del equipo no cuenta", async () => {
-    const conv = await conSaludo({ origin: "human", aiGenerated: false });
+    const conv = await conSaludo({ origin: "operator", aiGenerated: false });
     expect((await revisarSalidaDe(ORG, conv, SALUDO)).motivo).toBeUndefined();
   });
 
