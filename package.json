@@ -24,7 +24,8 @@
     "test:watch": "vitest",
     "db:generate": "vitest run tests/unit/drizzle-snapshots.test.ts && drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
+    "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs",
+    "seed:preventa": "esbuild scripts/seed/preventa.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-preventa.mjs --alias:@=./src --packages=external && node .tmp-seed-preventa.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
