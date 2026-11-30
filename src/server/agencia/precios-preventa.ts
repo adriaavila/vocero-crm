@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
@@ -46,18 +46,18 @@ export async function leerPrecios(organizationId: string): Promise<Precios> {
   return parsed.success ? parsed.data : SIN_PRECIOS;
 }
 
+/**
+ * Un solo UPDATE que mezcla `precios` en el JSON: la marca, el plan de cobro
+ * y el vertical escriben el mismo campo, y leer-cambiar-escribir podría pisar
+ * a cualquiera de ellos.
+ */
 export async function guardarPrecios(organizationId: string, precios: Precios): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata);
-  meta.precios = PreciosSchema.parse(precios);
-  await db
+  const valor = JSON.stringify(PreciosSchema.parse(precios));
+  await getDb()
     .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
+    .set({
+      metadata: sql`(coalesce(nullif(${schema.organization.metadata}, ''), '{}')::jsonb || jsonb_build_object('precios', ${valor}::jsonb))::text`,
+    })
     .where(eq(schema.organization.id, organizationId));
 }
 
@@ -96,7 +96,7 @@ async function revisarMontosOrThrow(
 ): Promise<Veredicto | null> {
   if (!(await isRealtyOrg(organizationId))) return null;
   const db = getDb();
-  const [precios, unidades, kb, delCliente] = await Promise.all([
+  const [precios, unidades, kb, perfil, delCliente] = await Promise.all([
     leerPrecios(organizationId),
     db
       .select({
@@ -114,6 +114,17 @@ async function revisarMontosOrThrow(
       })
       .from(schema.kbEntry)
       .where(scoped(schema.kbEntry.organizationId, organizationId)),
+    // Las instrucciones, las reglas de traspaso y el saludo del dueño también
+    // van en el prompt («la reserva es de $us 500»).
+    db
+      .select({
+        instructions: schema.agentProfile.instructions,
+        escalationRules: schema.agentProfile.escalationRules,
+        greeting: schema.agentProfile.greeting,
+      })
+      .from(schema.agentProfile)
+      .where(scoped(schema.agentProfile.organizationId, organizationId))
+      .limit(1),
     db
       .select({ text: schema.message.text, transcript: schema.message.transcript })
       .from(schema.message)
@@ -130,6 +141,7 @@ async function revisarMontosOrThrow(
   // La ficha de cada propiedad también entra al prompt (reserva, entrega, oferta).
   const textos = [
     ...unidades.map((u) => u.description),
+    ...perfil.flatMap((p) => [p.instructions, p.escalationRules, p.greeting]),
     ...kb.flatMap((k) => [k.question, k.answer, k.content]),
     ...delCliente.flatMap((m) => [m.text, m.transcript]),
   ].filter((t): t is string => Boolean(t));
@@ -146,7 +158,8 @@ export function fuentesDeMontos(input: {
 }): { permitidos: number[]; tasasPermitidas: number[] } {
   const { unidades, precios, textos, ahora } = input;
   return {
-    permitidos: [...montosCitables(unidades, precios, ahora), ...textos.flatMap(numerosEnTexto)],
+    // 1: «1 dólar = 11,90 Bs» no es un precio.
+    permitidos: [1, ...montosCitables(unidades, precios, ahora), ...textos.flatMap(numerosEnTexto)],
     tasasPermitidas: tcVigente(precios.tc, ahora) ? [precios.tc.bobPorUsd] : [],
   };
 }

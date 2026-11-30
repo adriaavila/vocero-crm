@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseBody } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { FUENTES_TC, PlanPreventaSchema } from "@/lib/realty/cotizador";
 import { guardarPrecios, leerPrecios } from "@/server/agencia/precios-preventa";
 import { withRealty } from "@/server/realty/guard";
@@ -27,6 +27,10 @@ const PutSchema = z.object({
 });
 
 export const PUT = withRealty(async (session, req: Request) => {
+  // Como el conocimiento y la marca: lo que cotiza el agente lo decide el dueño.
+  if (session.role !== "owner") {
+    return apiError(403, "forbidden", "Solo el propietario puede fijar el cambio y el plan");
+  }
   const parsed = await parseBody(req, PutSchema);
   if (!parsed.ok) return parsed.response;
   const precios = {

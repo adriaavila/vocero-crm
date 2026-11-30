@@ -74,3 +74,23 @@ describe("fuentesDeMontos + verificarMontos", () => {
     expect(v.ok).toBe(true);
   });
 });
+
+describe("cortafuegos: frases de cambio (revisión)", () => {
+  const fuentes = (ahora = AHORA) =>
+    fuentesDeMontos({ unidades: [CASA], precios: PRECIOS, textos: [], ahora });
+
+  it("«el dólar está a» y «el paralelo a» son un cambio", () => {
+    const v = verificarMontos("El dólar oficial está a 6,96 y el paralelo a 9,7.", fuentes());
+    expect(v.ok).toBe(false);
+    expect(v.noVerificados.map((m) => m.tipo)).toEqual(["tasa", "tasa"]);
+  });
+
+  it("un cambio de dormitorios o de año no es un tipo de cambio", () => {
+    expect(verificarMontos("Hay un cambio de 2 a 3 dormitorios.", fuentes()).ok).toBe(true);
+    expect(verificarMontos("Lanzamiento oficial en 2027.", fuentes()).ok).toBe(true);
+  });
+
+  it("«1 dólar = 11,90 Bs» sale con el cambio vigente", () => {
+    expect(verificarMontos("Hoy 1 dólar = 11,90 Bs.", fuentes()).ok).toBe(true);
+  });
+});

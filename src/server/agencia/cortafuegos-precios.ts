@@ -29,7 +29,7 @@ export type MontoEncontrado = {
 
 /** Lo que sale en lugar de un mensaje con un monto que no cuadra. */
 export const SALIDA_SEGURA =
-  "Ese monto te lo confirma una persona del equipo para no darte un dato equivocado. Te escribe por aquí en unos minutos.";
+  "Ese monto te lo confirma una persona del equipo para no darte un dato equivocado. Te escribe por aquí apenas pueda.";
 
 /** Tolerancia relativa por redondeo («Bs 1.571.000» por «Bs 1.570.800»). */
 export const TOLERANCIA_REL = 0.001;
@@ -46,11 +46,31 @@ const TASA_DESPUES = new RegExp(
   String.raw`^\s*(?:Bs\.?\s*)?(?:bolivianos\s+)?(?:por|el|x)\s+(?:cada\s+)?d[oó]lar`,
   "iu"
 );
-/** «TC 9,7» · «tipo de cambio de 9,70» · «un cambio de 9,7» · «cambio a 9,7» */
+/** «TC 9,7» · «tipo de cambio de 9,70» */
 const TASA_ANTES = new RegExp(
-  String.raw`(?:^|[^\p{L}])(?:TC|T\/C|tipo\s+de\s+cambio(?:\s+de)?|cambio\s+(?:de|a))\s*:?\s*(?:Bs\.?\s*)?$`,
+  String.raw`(?:^|[^\p{L}])(?:TC|T\/C|tipo\s+de\s+cambio(?:\s+de)?)\s*:?\s*(?:Bs\.?\s*)?$`,
   "iu"
 );
+/**
+ * Frases que a veces son un cambio y a veces no: «un cambio de 9,7» (sí) y
+ * «un cambio de 2 a 3 dormitorios» (no); «el dólar está a 9,7» y «el
+ * paralelo a 9,7» (sí), «lanzamiento oficial en 2027» (no). Solo cuentan
+ * con un número que parece un cambio: con decimales, o entre 1 y 100 en las
+ * del dólar.
+ */
+const CAMBIO_ANTES = /(?:^|[^\p{L}])cambio\s+(?:de|a)\s*:?\s*(?:Bs\.?\s*)?$/iu;
+const DOLAR_ANTES = new RegExp(
+  String.raw`(?:^|[^\p{L}])(?:d[oó]lar|oficial|paralelo|blue)(?:\s+(?:oficial|paralelo|blue))?\s+(?:est[aá]\s+|anda\s+)?(?:a|en)\s*(?:Bs\.?\s*)?$`,
+  "iu"
+);
+function tasaBlanda(previo: string, raw: string, valor: number): RegExpExecArray | null {
+  const conDecimales = /[.,]\d{1,2}$/.test(raw);
+  const cambio = CAMBIO_ANTES.exec(previo);
+  if (cambio && conDecimales) return cambio;
+  const dolar = DOLAR_ANTES.exec(previo);
+  if (dolar && (conDecimales || (valor > 1 && valor < 100))) return dolar;
+  return null;
+}
 const MARCA_DESPUES = new RegExp(
   String.raw`^\s*(?:de\s+)?(USD|US\$|d[oó]lares|d[oó]lar|dls\.?|Bs\.?|BOB|bolivianos)(?![\p{L}])`,
   "iu"
@@ -111,7 +131,7 @@ export function montosEnTexto(texto: string): MontoEncontrado[] {
     const antes = MARCA_ANTES.exec(previo);
     const despues = texto.slice(fin);
     const tasaDespues = TASA_DESPUES.exec(despues);
-    const tasaAntes = TASA_ANTES.exec(previo);
+    const tasaAntes = TASA_ANTES.exec(previo) ?? tasaBlanda(previo, m[1] ?? "", valor);
     if (tasaDespues || tasaAntes) {
       const desde = tasaAntes
         ? inicio - tasaAntes[0].trimStart().length

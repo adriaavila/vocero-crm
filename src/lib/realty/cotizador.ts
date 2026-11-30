@@ -205,7 +205,7 @@ export function reglaDeMontos(
 ): string | null {
   if (!precios.tc && !precios.plan) return null;
   const reglas: string[] = [
-    "MONTOS: cita solo los montos que aparecen aquí (precio, su equivalente en Bs y el plan de preventa). Nunca conviertas, sumes ni calcules montos tú.",
+    "MONTOS: cita solo los montos que aparecen aquí (precio, su equivalente en Bs y el plan de preventa) o en el conocimiento. Nunca conviertas, sumes ni calcules montos tú.",
   ];
   if (tcVigente(precios.tc, ahora)) {
     reglas.push(
