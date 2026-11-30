@@ -38,8 +38,27 @@ export type Revision = {
     | "visita_a_persona"
     | "traspaso_prometido"
     | "herramienta_en_texto"
-    | "monto_no_verificado";
+    | "monto_no_verificado"
+    | "mensaje_repetido";
 };
+
+const DESPEDIDA_REPETIDO =
+  "Te paso con una persona del equipo para que te responda bien. Te escribe por aquí apenas pueda 🙂";
+
+/** Mismo texto salvo mayúsculas y espacios. */
+const normalizar = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * El texto ya salió antes en esta conversación, palabra por palabra. Lab de
+ * SAMER (30-11): Nea contestó «¿descuento por contado?» reenviando su primer
+ * saludo. Repetirle a un cliente lo mismo nunca contesta lo que preguntó.
+ * ponytail: solo copia exacta (mayúsculas y espacios aparte); una paráfrasis pasa.
+ */
+export function repiteSaliente(text: string, previos: string[]): boolean {
+  const t = normalizar(text);
+  // Los cortos («¡Perfecto!», «Gracias 🙂») se repiten sin problema.
+  return t.length >= 40 && previos.some((p) => normalizar(p) === t);
+}
 
 /** PURA: sin BD. */
 export function revisarSalida(input: {
@@ -47,6 +66,8 @@ export function revisarSalida(input: {
   ultimaDelCliente: string;
   instructions: string | null | undefined;
   escalationRules: string | null | undefined;
+  /** Lo que ya salió en esta conversación (más reciente primero). */
+  salientesPrevios?: string[];
 }): Revision {
   const alPasar = mensajeAlPasar(input.escalationRules);
   const limpio = limpiarTexto(input.text);
@@ -63,6 +84,9 @@ export function revisarSalida(input: {
       motivo: "visita_a_persona",
     };
   }
+  if (limpio.text && repiteSaliente(limpio.text, input.salientesPrevios ?? [])) {
+    return { text: alPasar ?? DESPEDIDA_REPETIDO, traspaso: "modelo", motivo: "mensaje_repetido" };
+  }
   if (limpio.text && prometeTraspaso(limpio.text)) {
     return { text: limpio.text, traspaso: "modelo", motivo: "traspaso_prometido" };
   }
@@ -75,14 +99,19 @@ export function revisarSalida(input: {
   return { text: input.text, traspaso: null };
 }
 
-/** Lee las reglas del dueño y el último mensaje del cliente, y revisa. */
+/**
+ * Lee las reglas del dueño, el último mensaje del cliente y lo ya enviado, y
+ * revisa. `mismoEnvioId`: el id determinista de este envío (dispatch v2); un
+ * reintento del mismo turno no cuenta como repetición de sí mismo.
+ */
 export async function revisarSalidaDe(
   organizationId: string,
   conversationId: string,
-  text: string
+  text: string,
+  mismoEnvioId?: string
 ): Promise<Revision> {
   const db = getDb();
-  const [perfiles, entrantes] = await Promise.all([
+  const [perfiles, entrantes, salientes] = await Promise.all([
     db
       .select({
         instructions: schema.agentProfile.instructions,
@@ -103,6 +132,18 @@ export async function revisarSalidaDe(
       )
       .orderBy(desc(schema.message.createdAt))
       .limit(1),
+    db
+      .select({ id: schema.message.id, text: schema.message.text })
+      .from(schema.message)
+      .where(
+        and(
+          scoped(schema.message.organizationId, organizationId),
+          eq(schema.message.conversationId, conversationId),
+          eq(schema.message.direction, "out")
+        )
+      )
+      .orderBy(desc(schema.message.createdAt))
+      .limit(20),
   ]);
   const perfil = perfiles[0];
   const ultima = entrantes[0];
@@ -111,7 +152,11 @@ export async function revisarSalidaDe(
     ultimaDelCliente: ultima?.text ?? ultima?.transcript ?? "",
     instructions: perfil?.instructions,
     escalationRules: perfil?.escalationRules,
+    salientesPrevios: salientes.flatMap((m) => (m.text && m.id !== mismoEnvioId ? [m.text] : [])),
   });
+  if (revision.motivo === "mensaje_repetido") {
+    console.warn(`[guardia] mensaje repetido (${conversationId}), pasa a una persona`);
+  }
   if (revision.text === null) return revision;
 
   // Cortafuegos de precios (`cortafuegos-precios`): un monto con moneda que no
