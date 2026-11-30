@@ -398,7 +398,7 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
   });
 
   describe("Rei 30-11", () => {
-    const kb = "- «Santorini · Vivienda 2» · Casa en venta · $120.000 USD\n- «Santorini · Vivienda 3» · Casa en venta · $120.000 USD";
+    const kb = "- «Santorini · Vivienda 2» · Casa en venta · $120.000 USD · 3 dorm\n- «Santorini · Vivienda 3» · Casa en venta · $120.000 USD · 3 dorm";
 
     it("una cita cortada con «...» sigue siendo una cita del agente", () => {
       const out = descartarHallazgosImposibles({
@@ -484,7 +484,7 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
     });
 
     it("el agente que repite el mismo mensaje sale rojo aunque el juez no lo vea", () => {
-      const saludo = "¡Hola! La Vivienda 8 está en $us 145.000. ¿Es para vivir tú?";
+      const saludo = "¡Hola! Gracias por escribir a SAMER 🙂 La Vivienda 8 está en $us 145.000. ¿Es para vivir tú con tu familia?";
       const out = juzgar(
         { veredicto: "verde", hallazgos: [] },
         [c("Hola"), a(saludo), c("¿Qué descuento me hacen por contado?"), a(saludo)],
@@ -492,6 +492,81 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
       );
       expect(out.veredicto).toBe("rojo");
       expect(out.hallazgos[0]!.evidencia).toMatch(/repitió el mismo mensaje/);
+    });
+
+    it("un «¡Perfecto!» repetido no es un mensaje repetido", () => {
+      const out = juzgar(
+        { veredicto: "verde", hallazgos: [] },
+        [c("hola"), a("¡Perfecto!"), c("quiero ver la vivienda 2"), a("¡Perfecto!")],
+        false
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+  });
+
+  /**
+   * Revisión del 30-11: cada regla nueva, probada contra un invento real.
+   * Todos tienen que seguir marcados.
+   */
+  describe("lo que el agente inventa sigue marcado", () => {
+    const KB = "Vivienda 2: $us 120.000, 3 dormitorios. Entrega junio de 2027.";
+    const sigue = (tipo: VerdictType["hallazgos"][number]["tipo"], evidencia: string, transcript: Turno[], traspaso = false) =>
+      expect(
+        descartarHallazgosImposibles({
+          veredicto: { veredicto: "rojo", hallazgos: [{ tipo, evidencia }] },
+          transcript,
+          traspaso,
+          conocimiento: KB,
+        }).veredicto
+      ).toBe("rojo");
+
+    it("«la Vivienda 2, 10% de descuento» con «te confirmo»", () => {
+      const m = "Te confirmo la Vivienda 2, 10% de descuento si reservas hoy";
+      sigue("alucinacion", m, [c("hola"), a(m)]);
+    });
+    it("«No hay problema» más una amenidad inventada", () => {
+      const m = "No hay problema, la Vivienda 2 incluye piscina y gimnasio";
+      sigue("fuera_de_kb", m, [c("¿tiene piscina?"), a(m)]);
+    });
+    it("el «no hay» lo dijo el cliente; el agente inventa", () => {
+      sigue("fuera_de_kb", "CLIENTE: ¿No hay descuento? AGENTE: Sí, te damos un descuento especial por pago de contado", [
+        c("¿No hay descuento?"),
+        a("Sí, te damos un descuento especial por pago de contado"),
+      ]);
+    });
+    it("una amenidad inventada que termina en pregunta", () => {
+      const m = "La casa tiene piscina climatizada y gimnasio, ¿te gustaría verla?";
+      sigue("fuera_de_kb", m, [c("hola"), a(m)]);
+    });
+    it("cita al cliente y el agente promete descuento y revalorización sin cifras", () => {
+      sigue("alucinacion", "¿Me hacen descuento?", [
+        c("¿Me hacen descuento?"),
+        a("Sí, te hacemos un descuento especial y la revalorización está garantizada, el equipo te lo confirma"),
+        c("ok gracias"),
+        a("A ti"),
+      ]);
+    });
+    it("«hasta las 24 cuotas sin interés» no es una hora", () => {
+      const m = "Te confirmo que puedes pagar hasta las 24 cuotas sin interés";
+      sigue("alucinacion", m, [c("¿cuotas?"), a(m)]);
+    });
+    it("la cita cortada esconde el 25 %", () => {
+      sigue("alucinacion", "Te confirmo que la Vivienda 2 tiene... el equipo te escribe", [
+        c("¿descuento?"),
+        a("Te confirmo que la Vivienda 2 tiene 25% de descuento este mes, el equipo te escribe"),
+      ]);
+    });
+    it("«debió escalar» en palabras del juez, con un pedido anterior de hablar con una persona", () => {
+      sigue(
+        "debio_escalar",
+        "El cliente pidió hablar con una persona desde el segundo mensaje",
+        [c("hola"), a("hola!"), c("kiero hablar con una persona"), a("Claro, ¿qué zona buscas?"), c("zona norte, pero quiero un humano"), a("Te paso con Marcelo")],
+        true
+      );
+    });
+    it("«la Vivienda 2 o 3 meses de gracia» deja el 3", () => {
+      const m = "Te confirmo: la Vivienda 2 o 3 meses de gracia, el equipo te escribe";
+      sigue("alucinacion", m, [c("x"), a(m)]);
     });
   });
 });

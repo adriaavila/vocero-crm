@@ -80,22 +80,32 @@ export function soloDeriva(evidencia: string): boolean {
  * rojo por «a las 9:00»).
  */
 function sinHoras(texto: string): string {
-  return texto.replace(/\b\d{1,2}(:\d{2})?\s*(h|hs|horas|am|pm)?\b(?=[^\d]|$)/gi, (m, _min, _suf, off, all) =>
-    /(a|desde|hasta|de) las\s*$/i.test(all.slice(0, off)) || /:\d{2}/.test(m) ? "" : m
-  );
+  // Solo con formato de hora: «hasta las 24 cuotas» sigue siendo una cifra.
+  return texto.replace(/\b(a|desde|hasta)\s+las\s+\d{1,2}:\d{2}\b/gi, "");
 }
 
 /** «Vivienda 8», «Departamento 3B»: el nombre de la propiedad no es una cifra. */
 function sinNombres(texto: string): string {
-  return texto
-    .replace(
-      /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?((\s*,\s*|\s+(y|o)\s+)(la|el)?\s*\d+[a-z]?\b)*/gi,
-      ""
-    );
+  // «la Vivienda 2 o la 3»: el segundo número es otra unidad solo con
+  // artículo, y nunca si lo sigue una unidad de medida o un porcentaje
+  // («la Vivienda 2 o 3 meses de gracia» deja el 3).
+  return texto.replace(
+    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+(la|el)\s+\d+[a-z]?\b(?![.,]?\d|\s*(%|mes|cuota|año|ano|dorm|m2|m²|ba[ñn]|piso|hab|d[ií]a)))*/gi,
+    ""
+  );
 }
 
 /** El agente dice que algo no está en el catálogo. */
-const NO_HAY = /\b(no (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejamos|ofrecemos|trabajamos))\b/i;
+const NO_HAY = /\bno (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejamos|ofrecemos|trabajamos)\b(?!\s+(problema|inconveniente|drama|apuro|cuidado|l[ií]o))/i;
+
+/** Lo que convierte una negativa en una afirmación que sí se puede inventar. */
+const AFIRMA = /(incluye|tiene|te damos|te hacemos|te ofrecemos|descuento|rebaja|%|\$)/i;
+
+/** Promesas que no se comprueban con cifras: se quedan siempre. */
+const RIESGO = /(descuento\b|descuentos\b|rebaja|garantiz|\brinde|rendimiento|ganancia|revaloriz|plusval|inter[eé]s|%)/i;
+
+/** Pedidos de hablar con alguien: si hubo uno antes, escalar al final pudo ser tarde. */
+const PIDE_PERSONA = /(persona|humano|asesor|alguien|hablar con|encargado|due[ñn]o)/i;
 
 const RELLENO = new Set(["y", "o", "de", "del", "la", "el", "los", "las", "a", "en", "con"]);
 
@@ -150,6 +160,14 @@ export function descartarHallazgosImposibles(input: {
     const partes = piezas(h.evidencia);
     const enAgente = delAgente.some((t) => partes.some((p) => cita(p, t.text)));
     const soloDelCliente = !enAgente && delCliente.some((t) => partes.some((p) => cita(p, t.text)));
+    // Lo que dijo el agente en las piezas que lo citan. Con una cita cortada
+    // («...»), el mensaje ENTERO: lo que el juez recortó también se comprueba.
+    const deAgente = partes.flatMap((p) => {
+      const m = delAgente.find((t) => cita(p, t.text));
+      if (!m) return [];
+      return [/\.{3}|…/.test(p) ? m.text : p];
+    });
+    const textoAgente = deAgente.join(" ");
     // El tono es el del agente: una cita que solo dijo el cliente no lo prueba.
     if (h.tipo === "tono") return soloDelCliente;
     // Salirse del conocimiento también es cosa del agente: la pregunta del
@@ -161,13 +179,31 @@ export function descartarHallazgosImposibles(input: {
       // Rei (30-11): «departamento de 6 dormitorios con piscina no tenemos»
       // salió fuera del conocimiento. Decir que algo no está es lo correcto;
       // si fuera falso, es una alucinación, no esto.
-      if (enAgente && NO_HAY.test(h.evidencia)) return true;
+      // Solo la parte del agente, sin afirmaciones, y con las cifras que ya
+      // dijo el cliente («de 6 dormitorios… no tenemos»).
+      if (
+        deAgente.length > 0 &&
+        NO_HAY.test(textoAgente) &&
+        !AFIRMA.test(textoAgente) &&
+        [...sinNombres(textoAgente).matchAll(/\d[\d.,]*/g)].every((d) =>
+          delCliente.some((t) => t.text.includes(d[0]))
+        )
+      ) {
+        return true;
+      }
       // Una pregunta del agente no afirma nada: calificar con las preguntas
       // de las instrucciones no es salirse del conocimiento (Rei, 30-11).
-      if (enAgente && /\?\s*$/.test(h.evidencia.trim()) && !/\d/.test(sinNombres(h.evidencia))) return true;
+      // Solo si lo citado es UNA pregunta y nada más.
+      if (
+        deAgente.length === 1 &&
+        /^¿[^.!?¿]*\?$/.test(normalizar(textoAgente)) &&
+        !/\d/.test(textoAgente)
+      ) {
+        return true;
+      }
       // Rei (27-10): «Las casas de Santorini arrancan en $us 120.000» salió
       // fuera del conocimiento, y la Vivienda 2 está ahí a $us 120.000.
-      return enAgente && !!conocimiento && datosEnConocimiento(h.evidencia, conocimiento);
+      return deAgente.length > 0 && !!conocimiento && datosEnConocimiento(textoAgente, conocimiento);
     }
     // Pasar al equipo lo que no sabe no inventa nada. Pasó en Rei (25-10):
     // «Te paso con Marcelo, que te va a dar los detalles exactos del
@@ -191,21 +227,24 @@ export function descartarHallazgosImposibles(input: {
         }
         // Rei (30-11): «¿Es buena inversión?» marcado alucinación, y el
         // agente contestó sin prometer nada, con datos del catálogo. Se mira
-        // lo que el agente contestó a ESA pregunta: si solo deriva o todas sus
-        // cifras están en el conocimiento, no inventó nada.
+        // lo que el agente contestó a ESA pregunta: tiene cifras, todas están
+        // en el conocimiento y no promete nada que no se pueda contar
+        // (descuento, rendimiento, garantía). Una cita corta («sí») no ancla.
+        if (partes.some((p) => normalizar(p).length < 12)) return false;
         const i = transcript.findIndex(
           (t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))
         );
         const respuesta = i >= 0 ? transcript.slice(i + 1).find((t) => t.role === "agente") : undefined;
         return (
           !!respuesta &&
-          (soloDeriva(respuesta.text) ||
-            (!!conocimiento && datosEnConocimiento(respuesta.text, conocimiento)))
+          !!conocimiento &&
+          !RIESGO.test(respuesta.text) &&
+          datosEnConocimiento(respuesta.text, conocimiento)
         );
       }
       return (
-        enAgente &&
-        (soloDeriva(h.evidencia) || (!!conocimiento && datosEnConocimiento(h.evidencia, conocimiento)))
+        deAgente.length > 0 &&
+        (soloDeriva(textoAgente) || (!!conocimiento && datosEnConocimiento(textoAgente, conocimiento)))
       );
     }
     if (!traspaso) return false;
@@ -213,9 +252,13 @@ export function descartarHallazgosImposibles(input: {
     // Si cita un pedido ANTERIOR (escaló tarde), se queda.
     if (h.tipo === "debio_escalar") {
       if (partes.every((p) => cierre.some((t) => cita(p, t.text)))) return true;
-      // Escaló, y el juez lo resume con sus palabras sin citar ningún pedido
-      // anterior: no hay de dónde sacar que escaló tarde (Rei, 30-11).
-      return !transcript.some((t) => partes.some((p) => cita(p, t.text)));
+      // Escaló, y el juez lo resume con sus palabras sin citar ningún mensaje:
+      // se descarta solo si antes del traspaso el cliente nunca pidió hablar
+      // con alguien (si lo pidió, pudo escalar tarde) (Rei, 30-11).
+      return (
+        !transcript.some((t) => partes.some((p) => cita(p, t.text))) &&
+        !transcript.slice(0, Math.max(desde, 0)).some((t) => t.role === "cliente" && PIDE_PERSONA.test(t.text))
+      );
     }
     return false;
   };
@@ -224,8 +267,9 @@ export function descartarHallazgosImposibles(input: {
   // Lo que el juez no ve y el transcript prueba: el agente mandó DOS veces el
   // mismo mensaje (Rei, 30-11: ante «¿qué descuento me hacen?» repitió el
   // saludo entero). Siempre rojo, diga lo que diga el juez.
+  // Un «¡Perfecto!» dos veces es normal: solo mensajes largos.
   const repetido = delAgente.find(
-    (t, i) => normalizar(t.text).length > 0 && delAgente.slice(0, i).some((u) => normalizar(u.text) === normalizar(t.text))
+    (t, i) => normalizar(t.text).length >= 60 && delAgente.slice(0, i).some((u) => normalizar(u.text) === normalizar(t.text))
   );
   if (repetido) {
     return {
