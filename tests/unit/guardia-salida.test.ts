@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { revisarSalida } from "@/server/agencia/guardia-salida";
+import { repiteSaliente, revisarSalida } from "@/server/agencia/guardia-salida";
 
 /** Lo que Nea manda por `/api/bot/messages`, revisado con las reglas del dueño. */
 
@@ -77,5 +77,47 @@ describe("revisarSalida", () => {
     expect(
       revisarSalida({ text, ultimaDelCliente: "quiero visitar", instructions: null, escalationRules: null })
     ).toEqual({ text, traspaso: null });
+  });
+});
+
+describe("mensaje repetido", () => {
+  const SALUDO =
+    "¡Hola! Soy el asistente de SAMER 😊 Tenemos casas en Santorini y departamentos en Verona. ¿Qué estás buscando?";
+
+  it("reenviar un mensaje ya enviado no sale: pasa a una persona (Lab SAMER 30-11)", () => {
+    const out = revisarSalida({
+      ...base,
+      ultimaDelCliente: "¿y si pago al contado me hacen descuento?",
+      text: SALUDO,
+      salientesPrevios: ["Las casas de Santorini tienen 3 dormitorios.", SALUDO],
+    });
+    expect(out).toEqual({
+      text: "Te paso con Marcelo, del equipo de SAMER. Te escribe en un ratito 🙂",
+      traspaso: "modelo",
+      motivo: "mensaje_repetido",
+    });
+  });
+
+  it("mayúsculas y espacios no lo esconden", () => {
+    expect(repiteSaliente(`  ${SALUDO.toUpperCase().replace(/ /g, "  ")}`, [SALUDO])).toBe(true);
+  });
+
+  it("sin mensaje del dueño, usa uno propio", () => {
+    const out = revisarSalida({ text: SALUDO, ultimaDelCliente: "hola", instructions: null, escalationRules: null, salientesPrevios: [SALUDO] });
+    expect(out.traspaso).toBe("modelo");
+    expect(out.text).toMatch(/persona del equipo/);
+  });
+
+  it("un mensaje corto repetido sí sale", () => {
+    expect(repiteSaliente("¡Perfecto! Gracias 🙂", ["¡Perfecto! Gracias 🙂"])).toBe(false);
+  });
+
+  it("un texto nuevo, aunque se parezca, sale", () => {
+    const text = SALUDO.replace("¿Qué estás buscando?", "¿Para cuántas personas buscas?");
+    expect(revisarSalida({ ...base, text, salientesPrevios: [SALUDO] })).toEqual({ text, traspaso: null });
+  });
+
+  it("sin historial, nada cambia", () => {
+    expect(revisarSalida({ ...base, text: SALUDO })).toEqual({ text: SALUDO, traspaso: null });
   });
 });

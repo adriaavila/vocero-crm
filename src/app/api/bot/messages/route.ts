@@ -58,6 +58,7 @@ export async function POST(req: Request) {
       isTest: schema.conversation.isTest,
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
+      memoryResetAt: schema.conversation.memoryResetAt,
     })
     .from(schema.conversation)
     .where(
@@ -76,7 +77,13 @@ export async function POST(req: Request) {
   // Fork — palabras prohibidas, visitas que lleva una persona y traspasos
   // prometidos: lo que el cerebro externo no cumplió se corrige aquí
   // (`server/agencia/guardia-salida`). Sin texto que mandar, no se manda.
-  const revision = await revisarSalidaDe(organizationId, conv.id, body.data.text);
+  const envioId = body.data.dispatchId
+    ? neaMessageId(organizationId, conv.id, body.data.dispatchId, body.data.seq ?? 0)
+    : undefined;
+  const revision = await revisarSalidaDe(organizationId, conv.id, body.data.text, {
+    mismoEnvioId: envioId,
+    memoryResetAt: conv.memoryResetAt,
+  });
   if (revision.text === null) return Response.json({ messageId: null, dropped: true });
   const text = revision.text;
   const traspasar = async () => {
@@ -92,10 +99,7 @@ export async function POST(req: Request) {
   // no son alcanzables desde fuera a propósito — así que aquí sigue el
   // guardarraíl duro de siempre: 409 `sandbox_violation` vía `sendText`.
   if (conv.isTest && isNeaBrain()) {
-    const testMessageId = body.data.dispatchId
-      ? neaMessageId(organizationId, conv.id, body.data.dispatchId, body.data.seq ?? 0)
-      : undefined;
-    const result = await persistTestOutbound(conv, text, { messageId: testMessageId });
+    const result = await persistTestOutbound(conv, text, { messageId: envioId });
     await traspasar();
     return Response.json(
       result.duplicate

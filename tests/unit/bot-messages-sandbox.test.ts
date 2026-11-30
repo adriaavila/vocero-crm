@@ -26,6 +26,7 @@ vi.mock("@/server/bot/auth", async (importOriginal) => {
 });
 
 const selectQueue: unknown[][] = [];
+const handoffs: number[] = [];
 const inserts: { table: unknown; values: Record<string, unknown> }[] = [];
 /** Ids ya "insertados" — para simular `ON CONFLICT (id) DO NOTHING` de verdad. */
 const insertedIds = new Set<string>();
@@ -83,6 +84,11 @@ vi.mock("@/lib/db", async (importOriginal) => {
         set: () => ({
           where: () => ({
             then: (resolve: (v: unknown) => void) => Promise.resolve([{}]).then(resolve),
+            // `applyHandoff`: sin fila actualizada no publica nada.
+            returning: () => {
+              handoffs.push(1);
+              return Promise.resolve([]);
+            },
           }),
         }),
       }),
@@ -93,6 +99,7 @@ vi.mock("@/lib/db", async (importOriginal) => {
 import { resetRateLimit } from "@/lib/rate-limit";
 import { SendError } from "@/server/inbox/send";
 import { POST } from "@/app/api/bot/messages/route";
+import { neaMessageId } from "@/lib/db/ids";
 
 const KEY = "clave-de-servicio-larga-0123456789abcdef";
 
@@ -191,5 +198,42 @@ describe("POST /api/bot/messages sobre una conversación de prueba", () => {
     expect(res.status).toBe(200);
     expect(sendText).toHaveBeenCalledTimes(1);
     expect(inserts.some((i) => i.values.direction === "out")).toBe(false);
+  });
+});
+
+describe("POST /api/bot/messages: mensaje repetido", () => {
+  const SALUDO =
+    "¡Hola! Soy el asistente de SAMER 😊 Tenemos casas en Santorini y departamentos en Verona. ¿Qué buscas?";
+  const conv = { id: "cv_real", organizationId: "org_1", isTest: false, aiEnabled: true, handoffAt: null, memoryResetAt: null };
+
+  beforeEach(() => {
+    vi.stubEnv("BOT_API_KEY", KEY);
+    resetRateLimit();
+    selectQueue.length = 0;
+    handoffs.length = 0;
+    sendText.mockReset();
+    sendText.mockResolvedValue({ messageId: "message_x" });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  // Cola: conversación, perfil, último entrante, salientes previos.
+  const cola = (previoId: string) =>
+    selectQueue.push([conv], [], [{ text: "¿hay descuento al contado?", transcript: null }], [{ id: previoId, text: SALUDO }]);
+
+  it("reintento del MISMO envío (dispatchId+seq): sale igual, no es repetirse", async () => {
+    cola(neaMessageId("org_1", "cv_real", "dsp_1", 0));
+    const res = await POST(req({ conversationId: "cv_real", text: SALUDO, dispatchId: "dsp_1", seq: 0 }));
+    expect(res.status).toBe(200);
+    expect(sendText).toHaveBeenCalledWith(expect.objectContaining({ text: SALUDO }));
+    expect(handoffs).toHaveLength(0);
+  });
+
+  it("otro envío con el mismo texto: sale el traspaso, no el saludo", async () => {
+    cola(neaMessageId("org_1", "cv_real", "dsp_1", 0));
+    const res = await POST(req({ conversationId: "cv_real", text: SALUDO, dispatchId: "dsp_2", seq: 0 }));
+    expect(res.status).toBe(200);
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(sendText.mock.calls[0]![0].text).toMatch(/persona del equipo/);
+    expect(handoffs).toHaveLength(1);
   });
 });
