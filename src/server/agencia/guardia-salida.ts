@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
@@ -100,17 +100,25 @@ export function revisarSalida(input: {
 }
 
 /**
- * Lee las reglas del dueño, el último mensaje del cliente y lo ya enviado, y
- * revisa. `mismoEnvioId`: el id determinista de este envío (dispatch v2); un
- * reintento del mismo turno no cuenta como repetición de sí mismo.
+ * Lee las reglas del dueño, el último mensaje del cliente y lo que el agente
+ * ya mandó, y revisa.
+ *  - `mismoEnvioId`: el id determinista de este envío (dispatch v2); un
+ *    reintento del mismo turno no es repetirse.
+ *  - `memoryResetAt`: tras un /reset el agente saluda de nuevo a propósito;
+ *    solo cuenta lo enviado después.
  */
 export async function revisarSalidaDe(
   organizationId: string,
   conversationId: string,
   text: string,
-  mismoEnvioId?: string
+  opts: { mismoEnvioId?: string; memoryResetAt?: Date | null } = {}
 ): Promise<Revision> {
   const db = getDb();
+  // ponytail: misma ventana de 24 h que Nea ve del historial; una ficha o
+  // pregunta fija repetida días después no es «repetirse».
+  const hace24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const desde =
+    opts.memoryResetAt && opts.memoryResetAt > hace24h ? opts.memoryResetAt : hace24h;
   const [perfiles, entrantes, salientes] = await Promise.all([
     db
       .select({
@@ -139,7 +147,11 @@ export async function revisarSalidaDe(
         and(
           scoped(schema.message.organizationId, organizationId),
           eq(schema.message.conversationId, conversationId),
-          eq(schema.message.direction, "out")
+          eq(schema.message.direction, "out"),
+          // Solo lo que el agente dijo y llegó: lo que falló el cliente no lo vio.
+          eq(schema.message.origin, "ai"),
+          ne(schema.message.status, "failed"),
+          gt(schema.message.createdAt, desde)
         )
       )
       .orderBy(desc(schema.message.createdAt))
@@ -152,7 +164,7 @@ export async function revisarSalidaDe(
     ultimaDelCliente: ultima?.text ?? ultima?.transcript ?? "",
     instructions: perfil?.instructions,
     escalationRules: perfil?.escalationRules,
-    salientesPrevios: salientes.flatMap((m) => (m.text && m.id !== mismoEnvioId ? [m.text] : [])),
+    salientesPrevios: salientes.flatMap((m) => (m.text && m.id !== opts.mismoEnvioId ? [m.text] : [])),
   });
   if (revision.motivo === "mensaje_repetido") {
     console.warn(`[guardia] mensaje repetido (${conversationId}), pasa a una persona`);

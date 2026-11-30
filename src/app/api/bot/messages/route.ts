@@ -58,6 +58,7 @@ export async function POST(req: Request) {
       isTest: schema.conversation.isTest,
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
+      memoryResetAt: schema.conversation.memoryResetAt,
     })
     .from(schema.conversation)
     .where(
@@ -79,7 +80,10 @@ export async function POST(req: Request) {
   const envioId = body.data.dispatchId
     ? neaMessageId(organizationId, conv.id, body.data.dispatchId, body.data.seq ?? 0)
     : undefined;
-  const revision = await revisarSalidaDe(organizationId, conv.id, body.data.text, envioId);
+  const revision = await revisarSalidaDe(organizationId, conv.id, body.data.text, {
+    mismoEnvioId: envioId,
+    memoryResetAt: conv.memoryResetAt,
+  });
   if (revision.text === null) return Response.json({ messageId: null, dropped: true });
   const text = revision.text;
   const traspasar = async () => {
