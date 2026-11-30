@@ -9,7 +9,7 @@ import {
   reglasPasanVisitas,
 } from "@/server/agencia/accion-del-agente";
 import { resumenMontos, SALIDA_SEGURA } from "@/server/agencia/cortafuegos-precios";
-import { revisarMontos } from "@/server/agencia/precios-preventa";
+import { revisarMontos } from "@/server/agencia/revisar-montos";
 import {
   DESPEDIDA_SIN_PROHIBIDAS,
   palabrasProhibidas,
@@ -115,8 +115,8 @@ export async function revisarSalidaDe(
   if (revision.text === null) return revision;
 
   // Cortafuegos de precios (`cortafuegos-precios`): un monto con moneda que no
-  // sale del catálogo, el plan, el cambio vigente, el conocimiento o el propio
-  // cliente no sale; lo confirma una persona.
+  // sale del catálogo, el conocimiento o el propio cliente no sale; lo
+  // confirma una persona.
   const montos = await revisarMontos(organizationId, conversationId, revision.text);
   if (montos && !montos.ok) {
     console.warn(`[guardia] monto no verificado (${conversationId}): ${resumenMontos(montos.noVerificados)}`);

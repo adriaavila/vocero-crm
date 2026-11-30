@@ -6,7 +6,7 @@ import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-
 import { memoriaParaPrompt } from "@/server/agencia/memoria-cliente";
 import { catalogoParaPrompt } from "@/server/agencia/catalogo-agente";
 import { resumenMontos, SALIDA_SEGURA } from "@/server/agencia/cortafuegos-precios";
-import { revisarMontos } from "@/server/agencia/precios-preventa";
+import { revisarMontos } from "@/server/agencia/revisar-montos";
 import { historialParaAgente } from "@/server/agencia/oir-y-ver";
 import { getEnv, isNeaBrain } from "@/lib/env";
 import { chatJson, type ChatMessage } from "@/lib/ai";
@@ -423,9 +423,9 @@ async function runReiAgentTurn(conversationId: string): Promise<void> {
   }
 
   // Fork — cortafuegos de precios (`server/agencia/cortafuegos-precios`): un
-  // monto con moneda que no sale del catálogo, el plan, el cambio vigente, el
-  // conocimiento o el cliente no sale; lo confirma una persona. Sin vertical
-  // inmobiliario, `null`: allok no cambia.
+  // monto con moneda que no sale del catálogo, el conocimiento o el cliente no
+  // sale; lo confirma una persona. Sin vertical inmobiliario, `null`: allok no
+  // cambia.
   const textoAccion = textoDe(action);
   const montos = textoAccion
     ? await revisarMontos(organizationId, conversationId, textoAccion)
@@ -434,7 +434,7 @@ async function runReiAgentTurn(conversationId: string): Promise<void> {
     await appendLeadNote(
       organizationId,
       conversation.contactId,
-      `El agente quiso citar un monto que no sale del catálogo ni del cambio vigente (${resumenMontos(montos.noVerificados)}); se pasó a una persona.`
+      `El agente quiso citar un monto que no sale del catálogo (${resumenMontos(montos.noVerificados)}); se pasó a una persona.`
     );
     action = { action: "handoff", reason: "monto no verificado", farewell: SALIDA_SEGURA };
   }

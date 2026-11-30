@@ -5,10 +5,10 @@
  * cambio le cuesta plata y confianza a la desarrolladora, y ninguna línea del
  * prompt lo impide de verdad. Esto sí: antes de que un mensaje salga, cada
  * monto CON MONEDA (US$, $us, USD, dólares, Bs, bolivianos, «el dólar»…) se
- * compara contra lo citable: catálogo + plan + cambio
- * (`lib/realty/cotizador.ts#montosCitables`), los montos del conocimiento y
- * los que escribió el propio cliente. Un tipo de cambio («a 9,7 el dólar»)
- * solo pasa si es el que fijó la desarrolladora. Lo que no cuadra no sale.
+ * compara contra lo citable: los precios del catálogo, los montos del
+ * conocimiento y los que escribió el propio cliente
+ * (`server/agencia/revisar-montos.ts`). Un tipo de cambio («a 9,7 el dólar»)
+ * solo pasa si está en `tasasPermitidas`. Lo que no cuadra no sale.
  *
  * Los números sin moneda (dormitorios, cuotas, fechas, horas, teléfonos,
  * porcentajes) no se tocan: no son plata.
@@ -171,11 +171,11 @@ export type Veredicto = {
 /**
  * ¿Cada monto con moneda del texto sale de alguna fuente?
  *
- * `permitidos`: montos citables (catálogo + plan + cambio), los del
- * conocimiento y los que escribió el cliente — ver `numerosEnTexto`.
- * `tasasPermitidas`: los únicos tipos de cambio que pueden salir (el vigente
- * de la desarrolladora; `[]` si venció). Si se omite, una tasa se revisa
- * contra `permitidos` como cualquier monto.
+ * `permitidos`: los precios del catálogo, los montos del conocimiento y los
+ * que escribió el cliente (ver `numerosEnTexto`).
+ * `tasasPermitidas`: los únicos tipos de cambio que pueden salir (`[]`:
+ * ninguno). Si se omite, una tasa se revisa contra `permitidos` como
+ * cualquier monto.
  */
 export function verificarMontos(
   texto: string,

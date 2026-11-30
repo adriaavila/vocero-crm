@@ -6,15 +6,11 @@ import {
   resumenMontos,
   verificarMontos,
 } from "@/server/agencia/cortafuegos-precios";
-import { montosCitables, type Precios } from "@/lib/realty/cotizador";
 
-const precios: Precios = {
-  tc: { bobPorUsd: 11.9, fijadoEn: "2026-11-30T08:00:00-04:00", fuente: "bcb" },
-  plan: { inicialPct: 30, cuotas: 18, recargoPct: 0 },
-};
-const ahora = new Date("2026-11-30T15:00:00-04:00");
-const permitidos = montosCitables([{ price: "132000.00", currency: "USD" }], precios, ahora);
-const tasasPermitidas = [11.9];
+/** El precio de catálogo de la Vivienda 4. */
+const permitidos = [132000];
+/** Rei no fija tipo de cambio: ninguno puede salir. */
+const tasasPermitidas: number[] = [];
 
 describe("Cortafuegos — leer números como se escriben en Bolivia", () => {
   it.each([
@@ -91,14 +87,13 @@ describe("Cortafuegos — qué es plata y qué no", () => {
 });
 
 describe("Cortafuegos — lo que sale y lo que no", () => {
-  it("deja salir la cotización correcta", () => {
-    const texto =
-      "La Vivienda 4 cuesta $132.000 USD (Bs 1.570.800). Con inicial de $39.600 USD te quedan 18 cuotas de $5.134 USD (Bs 61.095) hasta la entrega.";
+  it("deja salir el precio del catálogo", () => {
+    const texto = "La Vivienda 4 cuesta $132.000 USD, al contado o con crédito bancario.";
     expect(verificarMontos(texto, { permitidos, tasasPermitidas }).ok).toBe(true);
   });
 
   it("tolera el redondeo de un monto grande", () => {
-    expect(verificarMontos("son unos Bs 1.571.000", { permitidos }).ok).toBe(true);
+    expect(verificarMontos("son unos Bs 1.571.000", { permitidos: [1_570_800] }).ok).toBe(true);
   });
 
   it("bloquea un descuento inventado", () => {
@@ -107,20 +102,26 @@ describe("Cortafuegos — lo que sale y lo que no", () => {
     expect(resumenMontos(v.noVerificados)).toBe("$118.800 USD");
   });
 
-  it("bloquea bolivianos calculados con otro cambio", () => {
-    expect(verificarMontos("son Bs 1.564.200", { permitidos }).ok).toBe(false);
+  it("bloquea el precio pasado a bolivianos por el agente", () => {
+    // 132.000 × 11,90: el catálogo está en dólares.
+    expect(verificarMontos("son Bs 1.570.800", { permitidos, tasasPermitidas }).ok).toBe(false);
   });
 
-  it("solo deja salir el cambio que fijó la desarrolladora", () => {
-    expect(verificarMontos("al cambio de Bs 11,90 por dólar", { permitidos, tasasPermitidas }).ok).toBe(true);
-    expect(verificarMontos("te lo dejamos a 9,7 el dólar", { permitidos, tasasPermitidas }).ok).toBe(false);
+  it("bloquea cuotas que el agente calculó", () => {
+    expect(verificarMontos("te quedan 18 cuotas de $5.134 USD", { permitidos, tasasPermitidas }).ok).toBe(false);
+  });
+
+  it("solo deja salir un cambio de tasasPermitidas", () => {
+    const tasas = [11.9];
+    expect(verificarMontos("al cambio de Bs 11,90 por dólar", { permitidos, tasasPermitidas: tasas }).ok).toBe(true);
+    expect(verificarMontos("te lo dejamos a 9,7 el dólar", { permitidos, tasasPermitidas: tasas }).ok).toBe(false);
     expect(
-      verificarMontos("te lo dejamos a 9,7 el dólar", { permitidos: [...permitidos, 9.7], tasasPermitidas }).ok
+      verificarMontos("te lo dejamos a 9,7 el dólar", { permitidos: [...permitidos, 9.7], tasasPermitidas: tasas }).ok
     ).toBe(false);
   });
 
-  it("con el cambio vencido no sale ningún cambio", () => {
-    expect(verificarMontos("al cambio de Bs 11,90 por dólar", { permitidos, tasasPermitidas: [] }).ok).toBe(false);
+  it("sin tasas permitidas no sale ningún cambio", () => {
+    expect(verificarMontos("al cambio de Bs 11,90 por dólar", { permitidos, tasasPermitidas }).ok).toBe(false);
   });
 
   it("puede repetir lo que dijo el cliente", () => {
