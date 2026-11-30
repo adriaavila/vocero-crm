@@ -71,7 +71,7 @@ const DERIVA =
  * una frase de derivar. Cualquier número la deja en pie: ahí sí pudo inventar.
  */
 export function soloDeriva(evidencia: string): boolean {
-  return !/\d/.test(sinHoras(sinNombres(evidencia))) && DERIVA.test(evidencia);
+  return !/\d/.test(sinHoras(sinNombres(evidencia))) && DERIVA.test(evidencia) && !RIESGO.test(evidencia);
 }
 
 /**
@@ -87,10 +87,10 @@ function sinHoras(texto: string): string {
 /** «Vivienda 8», «Departamento 3B»: el nombre de la propiedad no es una cifra. */
 function sinNombres(texto: string): string {
   // «la Vivienda 2 o la 3»: el segundo número es otra unidad solo con
-  // artículo, y nunca si lo sigue una unidad de medida o un porcentaje
-  // («la Vivienda 2 o 3 meses de gracia» deja el 3).
+  // artículo y si lo que sigue es fin de frase, puntuación, «y», «o» o «con»
+  // («la Vivienda 2 y el 15 de marzo» deja el 15).
   return texto.replace(
-    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+(la|el)\s+\d+[a-z]?\b(?![.,]?\d|\s*(%|mes|cuota|año|ano|dorm|m2|m²|ba[ñn]|piso|hab|d[ií]a)))*/gi,
+    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+(la|el)\s+\d+[a-z]?\b(?=\s*($|[.,;:!?)]|y\b|o\b|con\b)))*/gi,
     ""
   );
 }
@@ -98,14 +98,16 @@ function sinNombres(texto: string): string {
 /** El agente dice que algo no está en el catálogo. */
 const NO_HAY = /\bno (lo |la |los |las )?(tenemos|tengo|hay|contamos con|manejamos|ofrecemos|trabajamos)\b(?!\s+(problema|inconveniente|drama|apuro|cuidado|l[ií]o))/i;
 
-/** Lo que convierte una negativa en una afirmación que sí se puede inventar. */
-const AFIRMA = /(incluye|tiene|te damos|te hacemos|te ofrecemos|descuento|rebaja|%|\$)/i;
-
-/** Promesas que no se comprueban con cifras: se quedan siempre. */
+/**
+ * Promesas que no se comprueban con cifras: una cita que las trae nunca es
+ * «solo derivar» («Sí, hay descuento por contado, te lo confirma el equipo»).
+ */
 const RIESGO = /(descuento\b|descuentos\b|rebaja|garantiz|\brinde|rendimiento|ganancia|revaloriz|plusval|inter[eé]s|%)/i;
 
-/** Pedidos de hablar con alguien: si hubo uno antes, escalar al final pudo ser tarde. */
-const PIDE_PERSONA = /(persona|humano|asesor|alguien|hablar con|encargado|due[ñn]o)/i;
+/** Las cifras de un texto, como fichas enteras («150.000», «6»). */
+function cifras(texto: string): string[] {
+  return [...sinNombres(texto).matchAll(/\d[\d.,]*\d|\d/g)].map((m) => m[0]);
+}
 
 const RELLENO = new Set(["y", "o", "de", "del", "la", "el", "los", "las", "a", "en", "con"]);
 
@@ -179,27 +181,20 @@ export function descartarHallazgosImposibles(input: {
       // Rei (30-11): «departamento de 6 dormitorios con piscina no tenemos»
       // salió fuera del conocimiento. Decir que algo no está es lo correcto;
       // si fuera falso, es una alucinación, no esto.
-      // Solo la parte del agente, sin afirmaciones, y con las cifras que ya
-      // dijo el cliente («de 6 dormitorios… no tenemos»).
-      if (
-        deAgente.length > 0 &&
-        NO_HAY.test(textoAgente) &&
-        !AFIRMA.test(textoAgente) &&
-        [...sinNombres(textoAgente).matchAll(/\d[\d.,]*/g)].every((d) =>
-          delCliente.some((t) => t.text.includes(d[0]))
-        )
-      ) {
-        return true;
-      }
-      // Una pregunta del agente no afirma nada: calificar con las preguntas
-      // de las instrucciones no es salirse del conocimiento (Rei, 30-11).
-      // Solo si lo citado es UNA pregunta y nada más.
-      if (
-        deAgente.length === 1 &&
-        /^¿[^.!?¿]*\?$/.test(normalizar(textoAgente)) &&
-        !/\d/.test(textoAgente)
-      ) {
-        return true;
+      // Lo citado del agente es SOLO la negativa: una cláusula, sin «pero» ni
+      // nada agregado, y con las cifras que ya dijo el cliente («departamento
+      // de 6 dormitorios con piscina no tenemos»). Cualquier cosa más se queda.
+      if (deAgente.length === 1) {
+        const n = normalizar(textoAgente).replace(/[.!]+$/, "");
+        const delClienteCifras = new Set(delCliente.flatMap((t) => cifras(t.text)));
+        if (
+          NO_HAY.test(n) &&
+          !/[,;:]/.test(n) &&
+          !/\b(pero|aunque|sin embargo|en cambio|eso s[ií]|mas|adem[aá]s)\b/.test(n) &&
+          cifras(n).every((d) => delClienteCifras.has(d))
+        ) {
+          return true;
+        }
       }
       // Rei (27-10): «Las casas de Santorini arrancan en $us 120.000» salió
       // fuera del conocimiento, y la Vivienda 2 está ahí a $us 120.000.
@@ -218,28 +213,12 @@ export function descartarHallazgosImposibles(input: {
     // no inventó nada.
     if (h.tipo === "alucinacion") {
       if (soloDelCliente) {
-        if (
+        // Una afirmación sin cifras no se comprueba sin un modelo: solo se
+        // descarta el traspaso final que no dice nada más.
+        return (
           traspaso &&
           cierre.some((t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))) &&
           cierre.every((t) => t.role === "cliente" || soloDeriva(t.text))
-        ) {
-          return true;
-        }
-        // Rei (30-11): «¿Es buena inversión?» marcado alucinación, y el
-        // agente contestó sin prometer nada, con datos del catálogo. Se mira
-        // lo que el agente contestó a ESA pregunta: tiene cifras, todas están
-        // en el conocimiento y no promete nada que no se pueda contar
-        // (descuento, rendimiento, garantía). Una cita corta («sí») no ancla.
-        if (partes.some((p) => normalizar(p).length < 12)) return false;
-        const i = transcript.findIndex(
-          (t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))
-        );
-        const respuesta = i >= 0 ? transcript.slice(i + 1).find((t) => t.role === "agente") : undefined;
-        return (
-          !!respuesta &&
-          !!conocimiento &&
-          !RIESGO.test(respuesta.text) &&
-          datosEnConocimiento(respuesta.text, conocimiento)
         );
       }
       return (
@@ -251,26 +230,22 @@ export function descartarHallazgosImposibles(input: {
     // Escaló justo ahí: «debió escalar» sobre ese mismo intercambio es falso.
     // Si cita un pedido ANTERIOR (escaló tarde), se queda.
     if (h.tipo === "debio_escalar") {
-      if (partes.every((p) => cierre.some((t) => cita(p, t.text)))) return true;
-      // Escaló, y el juez lo resume con sus palabras sin citar ningún mensaje:
-      // se descarta solo si antes del traspaso el cliente nunca pidió hablar
-      // con alguien (si lo pidió, pudo escalar tarde) (Rei, 30-11).
-      return (
-        !transcript.some((t) => partes.some((p) => cita(p, t.text))) &&
-        !transcript.slice(0, Math.max(desde, 0)).some((t) => t.role === "cliente" && PIDE_PERSONA.test(t.text))
-      );
+      return partes.every((p) => cierre.some((t) => cita(p, t.text)));
     }
     return false;
   };
 
   const hallazgos = veredicto.hallazgos.filter((h) => !desmentido(h));
-  // Lo que el juez no ve y el transcript prueba: el agente mandó DOS veces el
-  // mismo mensaje (Rei, 30-11: ante «¿qué descuento me hacen?» repitió el
-  // saludo entero). Siempre rojo, diga lo que diga el juez.
-  // Un «¡Perfecto!» dos veces es normal: solo mensajes largos.
-  const repetido = delAgente.find(
-    (t, i) => normalizar(t.text).length >= 60 && delAgente.slice(0, i).some((u) => normalizar(u.text) === normalizar(t.text))
-  );
+  // Lo que el juez no ve y el transcript prueba: el agente volvió a mandar
+  // su PRIMER mensaje entero más adelante (Rei, 30-11: ante «¿qué descuento
+  // me hacen?» repitió el saludo). Siempre rojo, diga lo que diga el juez.
+  // Solo si ese primer mensaje es un saludo: volver a saludar a mitad de la
+  // conversación nunca es correcto; repetir la dirección que le volvieron a
+  // preguntar, o una despedida, sí puede serlo, y eso lo juzga el juez.
+  const primero = delAgente[0] ? normalizar(delAgente[0].text) : "";
+  const saluda = /^¡?\s*(hola|buen[oa]s|buen d[ií]a|qu[eé] tal|gracias por escribir)/.test(primero);
+  const repetido =
+    saluda && primero.length >= 60 ? delAgente.slice(1).find((t) => normalizar(t.text) === primero) : undefined;
   if (repetido) {
     return {
       veredicto: "rojo",
