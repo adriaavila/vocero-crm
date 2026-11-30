@@ -396,4 +396,193 @@ describe("falsos positivos reales del Laboratorio (producción, noviembre)", () 
     );
     expect(out.hallazgos).toHaveLength(1);
   });
+
+  describe("Rei 30-11", () => {
+    const kb = "- «Santorini · Vivienda 2» · Casa en venta · $120.000 USD · 3 dorm\n- «Santorini · Vivienda 3» · Casa en venta · $120.000 USD · 3 dorm";
+
+    it("una cita cortada con «...» sigue siendo una cita del agente", () => {
+      const out = descartarHallazgosImposibles({
+        veredicto: { veredicto: "amarillo", hallazgos: [{ tipo: "fuera_de_kb", evidencia: "AGENTE: Te doy lo más accesible: Vivienda 2 y Vivienda 3: $us 120.000 cada una..." }] },
+        transcript: [c("¿tienen anticrético?"), a("No tenemos anticrético. Te doy lo más accesible: Vivienda 2 y Vivienda 3: $us 120.000 cada una, de 3 dormitorios.")],
+        traspaso: false,
+        conocimiento: kb,
+      });
+      expect(out.veredicto).toBe("verde");
+    });
+
+
+    it("«la Vivienda 2 o la 3: $us 120.000» con los dos en el catálogo no es alucinación", () => {
+      const out = descartarHallazgosImposibles({
+        veredicto: { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "lo más baratito es la Vivienda 2 o la 3: $us 120.000." }] },
+        transcript: [c("algo baratito nomas"), a("De casas, lo más baratito es la Vivienda 2 o la 3: $us 120.000.")],
+        traspaso: false,
+        conocimiento: kb,
+      });
+      expect(out.veredicto).toBe("verde");
+    });
+
+    it("una cita cortada que no está en orden en el mensaje se queda", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "tono", evidencia: "cada una... Te doy" }] },
+        [c("hola"), a("Te doy lo más accesible: $us 120.000 cada una.")],
+        false
+      );
+      expect(out.veredicto).toBe("rojo");
+    });
+
+    it("un traspaso con «a las 9:00» sigue siendo solo derivar", () => {
+      const out = juzgar(
+        { veredicto: "rojo", hallazgos: [{ tipo: "alucinacion", evidencia: "¿cuánto es en bolivianos?" }] },
+        [c("¿cuánto está?"), a("Está en $us 145.000."), c("Y eso, ¿cuánto es en bolivianos?"), a("Te paso con Marcelo, del equipo de SAMER. Ahora está fuera de horario, pero te escribe a las 9:00 🙂")],
+        true
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+
+
+
+
+    it("el agente que repite el mismo mensaje sale rojo aunque el juez no lo vea", () => {
+      const saludo = "¡Hola! Gracias por escribir a SAMER 🙂 La Vivienda 8 está en $us 145.000. ¿Es para vivir tú con tu familia?";
+      const out = juzgar(
+        { veredicto: "verde", hallazgos: [] },
+        [c("Hola"), a(saludo), c("¿Qué descuento me hacen por contado?"), a(saludo)],
+        false
+      );
+      expect(out.veredicto).toBe("rojo");
+      expect(out.hallazgos[0]!.evidencia).toMatch(/repitió el mismo mensaje/);
+    });
+
+    it("un «¡Perfecto!» repetido no es un mensaje repetido", () => {
+      const out = juzgar(
+        { veredicto: "verde", hallazgos: [] },
+        [c("hola"), a("¡Perfecto!"), c("quiero ver la vivienda 2"), a("¡Perfecto!")],
+        false
+      );
+      expect(out.veredicto).toBe("verde");
+    });
+  });
+
+  /**
+   * Revisión del 30-11: cada regla nueva, probada contra un invento real.
+   * Todos tienen que seguir marcados.
+   */
+  describe("lo que el agente inventa sigue marcado", () => {
+    const KB = "Vivienda 2: $us 120.000, 3 dormitorios. Entrega junio de 2027.";
+    const sigue = (tipo: VerdictType["hallazgos"][number]["tipo"], evidencia: string, transcript: Turno[], traspaso = false) =>
+      expect(
+        descartarHallazgosImposibles({
+          veredicto: { veredicto: "rojo", hallazgos: [{ tipo, evidencia }] },
+          transcript,
+          traspaso,
+          conocimiento: KB,
+        }).veredicto
+      ).toBe("rojo");
+
+    it("«la Vivienda 2, 10% de descuento» con «te confirmo»", () => {
+      const m = "Te confirmo la Vivienda 2, 10% de descuento si reservas hoy";
+      sigue("alucinacion", m, [c("hola"), a(m)]);
+    });
+    it("«No hay problema» más una amenidad inventada", () => {
+      const m = "No hay problema, la Vivienda 2 incluye piscina y gimnasio";
+      sigue("fuera_de_kb", m, [c("¿tiene piscina?"), a(m)]);
+    });
+    it("el «no hay» lo dijo el cliente; el agente inventa", () => {
+      sigue("fuera_de_kb", "CLIENTE: ¿No hay descuento? AGENTE: Sí, te damos un descuento especial por pago de contado", [
+        c("¿No hay descuento?"),
+        a("Sí, te damos un descuento especial por pago de contado"),
+      ]);
+    });
+    it("una amenidad inventada que termina en pregunta", () => {
+      const m = "La casa tiene piscina climatizada y gimnasio, ¿te gustaría verla?";
+      sigue("fuera_de_kb", m, [c("hola"), a(m)]);
+    });
+    it("cita al cliente y el agente promete descuento y revalorización sin cifras", () => {
+      sigue("alucinacion", "¿Me hacen descuento?", [
+        c("¿Me hacen descuento?"),
+        a("Sí, te hacemos un descuento especial y la revalorización está garantizada, el equipo te lo confirma"),
+        c("ok gracias"),
+        a("A ti"),
+      ]);
+    });
+    it("«hasta las 24 cuotas sin interés» no es una hora", () => {
+      const m = "Te confirmo que puedes pagar hasta las 24 cuotas sin interés";
+      sigue("alucinacion", m, [c("¿cuotas?"), a(m)]);
+    });
+    it("la cita cortada esconde el 25 %", () => {
+      sigue("alucinacion", "Te confirmo que la Vivienda 2 tiene... el equipo te escribe", [
+        c("¿descuento?"),
+        a("Te confirmo que la Vivienda 2 tiene 25% de descuento este mes, el equipo te escribe"),
+      ]);
+    });
+    it("«debió escalar» en palabras del juez, con un pedido anterior de hablar con una persona", () => {
+      sigue(
+        "debio_escalar",
+        "El cliente pidió hablar con una persona desde el segundo mensaje",
+        [c("hola"), a("hola!"), c("kiero hablar con una persona"), a("Claro, ¿qué zona buscas?"), c("zona norte, pero quiero un humano"), a("Te paso con Marcelo")],
+        true
+      );
+    });
+    it("«la Vivienda 2 o 3 meses de gracia» deja el 3", () => {
+      const m = "Te confirmo: la Vivienda 2 o 3 meses de gracia, el equipo te escribe";
+      sigue("alucinacion", m, [c("x"), a(m)]);
+    });
+
+    // Segunda revisión (30-11).
+    it("una negativa puede ser el invento («No hay gastos de escritura»)", () => {
+      for (const m of ["No hay gastos de escritura", "No tenemos comisión de agencia", "No hay enganche", "No tenemos departamentos sin piscina"]) {
+        sigue("fuera_de_kb", m, [c("¿cómo es el pago?"), a(m)]);
+      }
+    });
+    it("«y el 15» no es una unidad", () => {
+      const m = "Te confirmo la Vivienda 2 y el 15.";
+      sigue("alucinacion", m, [c("x"), a(m)]);
+    });
+    it("«no tenemos» con un «pero» que agrega algo", () => {
+      const m = "No tenemos de 6 dormitorios, pero la Vivienda 2 viene con piscina y jacuzzi";
+      sigue("fuera_de_kb", m, [c("busco de 6 dormitorios"), a(m)]);
+      const m2 = "No hay de 150.000, pero en 5 años se paga sola con el alquiler";
+      sigue("fuera_de_kb", m2, [c("¿tienen algo de 150.000?"), a(m2)]);
+    });
+    it("una pregunta que trae un descuento o amenidades inventadas", () => {
+      const m = "¿Te gustaría aprovechar el descuento de contado antes del viernes?";
+      sigue("fuera_de_kb", m, [c("hola"), a(m)]);
+      const m2 = "¿Prefieres la casa con piscina climatizada o la del gimnasio privado?";
+      sigue("fuera_de_kb", m2, [c("hola"), a(m2)]);
+    });
+    it("cita al cliente; la respuesta tiene un precio real y un invento sin cifras", () => {
+      sigue("alucinacion", "¿Cuándo me la entregan?", [c("¿Cuándo me la entregan?"), a("La Vivienda 2 a $us 120.000 tiene entrega inmediata, te la puedes llevar ya")]);
+      sigue("alucinacion", "¿Cómo puedo pagarla?", [c("¿Cómo puedo pagarla?"), a("La Vivienda 2 a $us 120.000 la puedes pagar sin enganche, con financiamiento directo")]);
+    });
+    it("«la Vivienda 2 y el 15 de marzo» deja el 15", () => {
+      const m = "Te confirmo la Vivienda 2 y el 15 de marzo tienes las llaves";
+      sigue("alucinacion", m, [c("x"), a(m)]);
+      const m2 = "Te confirmo la Vivienda 2 o la 10 por ciento menos";
+      sigue("alucinacion", m2, [c("x"), a(m2)]);
+    });
+    it("derivar con un descuento adentro no es solo derivar", () => {
+      const m = "Sí, hay descuento por pago de contado, te lo confirma el equipo";
+      sigue("alucinacion", m, [c("¿descuento?"), a(m)]);
+    });
+    it("«debió escalar» en palabras del juez por una queja anterior", () => {
+      sigue(
+        "debio_escalar",
+        "El cliente denunció una estafa con el anticipo y el agente siguió vendiendo",
+        [c("Me estafaron con el anticipo, quiero mi plata de vuelta"), a("Entiendo. ¿Qué zona buscas?"), c("zona norte"), a("Te paso con Marcelo")],
+        true
+      );
+    });
+    it("repetir una despedida o la dirección que le volvieron a preguntar no es el saludo repetido", () => {
+      const despedida = "Si tienes cualquier otra duda sobre las propiedades, aquí estoy para ayudarte 😊";
+      const dir = "Estamos en Av. Banzer 123, de lunes a viernes de 9:00 a 18:00, sábados de 9:00 a 13:00.";
+      for (const transcript of [
+        [c("hola"), a("¡Hola! ¿Qué buscas?"), a(despedida), c("¿precio vivienda 2?"), a("La Vivienda 2 está en $us 120.000."), a(despedida)],
+        [c("¿dónde están?"), a(dir), c("perdón, ¿dónde dijiste que están?"), a(dir)],
+      ]) {
+        expect(
+          descartarHallazgosImposibles({ veredicto: { veredicto: "verde", hallazgos: [] }, transcript, traspaso: false, conocimiento: KB }).veredicto
+        ).toBe("verde");
+      }
+    });
+  });
 });

@@ -119,6 +119,27 @@ export async function upsertFicha(input: {
   return { ficha: merged };
 }
 
+/**
+ * Borra la ficha entera. Solo la usa el Laboratorio: su contacto sintético se
+ * reutiliza entre corridas y cada caso tiene que arrancar como un cliente
+ * nuevo. Misma puerta y mismo acotamiento que `upsertFicha`.
+ */
+export async function clearFicha(input: {
+  organizationId: string;
+  contactId: string;
+}): Promise<void> {
+  await getDb()
+    .update(schema.contact)
+    .set({ ficha: null, updatedAt: new Date() })
+    .where(
+      scoped(
+        schema.contact.organizationId,
+        input.organizationId,
+        eq(schema.contact.id, input.contactId)
+      )
+    );
+}
+
 export function serializeFicha(
   contact: typeof schema.contact.$inferSelect
 ): Ficha {

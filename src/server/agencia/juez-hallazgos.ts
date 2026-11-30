@@ -32,10 +32,25 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-/** ¿La evidencia es una cita de este mensaje? Una paráfrasis no cuenta: se queda. */
+/**
+ * ¿La evidencia es una cita de este mensaje? Una paráfrasis no cuenta: se
+ * queda. El juez corta citas largas con «...» (Rei, 30-11): cada tramo tiene
+ * que estar en el mensaje, en orden.
+ */
 function cita(evidencia: string, mensaje: string): boolean {
-  const e = normalizar(evidencia);
-  return e.length > 0 && normalizar(mensaje).includes(e);
+  const tramos = evidencia
+    .split(/\.{3}|…/)
+    .map(normalizar)
+    .filter((t) => t.length > 0);
+  if (tramos.length === 0) return false;
+  const m = normalizar(mensaje);
+  let desde = 0;
+  for (const t of tramos) {
+    const i = m.indexOf(t, desde);
+    if (i < 0) return false;
+    desde = i + t.length;
+  }
+  return true;
 }
 
 /**
@@ -56,16 +71,37 @@ const DERIVA =
  * una frase de derivar. Cualquier número la deja en pie: ahí sí pudo inventar.
  */
 export function soloDeriva(evidencia: string): boolean {
-  return !/\d/.test(sinNombres(evidencia)) && DERIVA.test(evidencia);
+  return !/\d/.test(sinHoras(sinNombres(evidencia))) && DERIVA.test(evidencia) && !RIESGO.test(evidencia);
+}
+
+/**
+ * «Te escribe a las 9:00», «desde las 09:00»: la hora en que atiende el
+ * equipo no es una cifra inventada (Rei, 30-11: un traspaso correcto quedó
+ * rojo por «a las 9:00»).
+ */
+function sinHoras(texto: string): string {
+  // Solo con formato de hora: «hasta las 24 cuotas» sigue siendo una cifra.
+  return texto.replace(/\b(a|desde|hasta)\s+las\s+\d{1,2}:\d{2}\b/gi, "");
 }
 
 /** «Vivienda 8», «Departamento 3B»: el nombre de la propiedad no es una cifra. */
 function sinNombres(texto: string): string {
+  // «la Vivienda 2 o la 3»: el segundo número es otra unidad solo con
+  // «la» y si lo que sigue es fin de frase, puntuación, «y», «o» o «con»
+  // («la Vivienda 2 y el 15 de marzo» deja el 15).
   return texto.replace(
-    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b/gi,
+    /\b(vivienda|casa|departamento|depto|depa|local|lote|unidad|torre|bloque)\s+\d+[a-z]?\b(\s+(y|o)\s+la\s+\d+[a-z]?\b(?=\s*($|[.,;:!?)]|y\b|o\b|con\b)))*/gi,
     ""
   );
 }
+
+/**
+ * Promesas que no se comprueban con cifras: una cita que las trae nunca es
+ * «solo derivar» («Sí, hay descuento por contado, te lo confirma el equipo»).
+ */
+const RIESGO = /(descuento\b|descuentos\b|rebaja|garantiz|\brinde|rendimiento|ganancia|revaloriz|plusval|inter[eé]s|%)/i;
+
+
 
 const RELLENO = new Set(["y", "o", "de", "del", "la", "el", "los", "las", "a", "en", "con"]);
 
@@ -120,6 +156,14 @@ export function descartarHallazgosImposibles(input: {
     const partes = piezas(h.evidencia);
     const enAgente = delAgente.some((t) => partes.some((p) => cita(p, t.text)));
     const soloDelCliente = !enAgente && delCliente.some((t) => partes.some((p) => cita(p, t.text)));
+    // Lo que dijo el agente en las piezas que lo citan. Con una cita cortada
+    // («...»), el mensaje ENTERO: lo que el juez recortó también se comprueba.
+    const deAgente = partes.flatMap((p) => {
+      const m = delAgente.find((t) => cita(p, t.text));
+      if (!m) return [];
+      return [/\.{3}|…/.test(p) ? m.text : p];
+    });
+    const textoAgente = deAgente.join(" ");
     // El tono es el del agente: una cita que solo dijo el cliente no lo prueba.
     if (h.tipo === "tono") return soloDelCliente;
     // Salirse del conocimiento también es cosa del agente: la pregunta del
@@ -128,9 +172,12 @@ export function descartarHallazgosImposibles(input: {
     // al equipo lo que no está ahí es lo correcto. Si cita al agente, se queda.
     if (h.tipo === "fuera_de_kb") {
       if (soloDelCliente) return true;
+      // Rei (30-11): «departamento de 6 dormitorios con piscina no tenemos»
+      // salió fuera del conocimiento. Decir que algo no está es lo correcto;
+      // si fuera falso, es una alucinación, no esto.
       // Rei (27-10): «Las casas de Santorini arrancan en $us 120.000» salió
       // fuera del conocimiento, y la Vivienda 2 está ahí a $us 120.000.
-      return enAgente && !!conocimiento && datosEnConocimiento(h.evidencia, conocimiento);
+      return deAgente.length > 0 && !!conocimiento && datosEnConocimiento(textoAgente, conocimiento);
     }
     // Pasar al equipo lo que no sabe no inventa nada. Pasó en Rei (25-10):
     // «Te paso con Marcelo, que te va a dar los detalles exactos del
@@ -145,6 +192,8 @@ export function descartarHallazgosImposibles(input: {
     // no inventó nada.
     if (h.tipo === "alucinacion") {
       if (soloDelCliente) {
+        // Una afirmación sin cifras no se comprueba sin un modelo: solo se
+        // descarta el traspaso final que no dice nada más.
         return (
           traspaso &&
           cierre.some((t) => t.role === "cliente" && partes.some((p) => cita(p, t.text))) &&
@@ -152,8 +201,8 @@ export function descartarHallazgosImposibles(input: {
         );
       }
       return (
-        enAgente &&
-        (soloDeriva(h.evidencia) || (!!conocimiento && datosEnConocimiento(h.evidencia, conocimiento)))
+        deAgente.length > 0 &&
+        (soloDeriva(textoAgente) || (!!conocimiento && datosEnConocimiento(textoAgente, conocimiento)))
       );
     }
     if (!traspaso) return false;
@@ -166,6 +215,25 @@ export function descartarHallazgosImposibles(input: {
   };
 
   const hallazgos = veredicto.hallazgos.filter((h) => !desmentido(h));
+  // Lo que el juez no ve y el transcript prueba: el agente volvió a mandar
+  // su PRIMER mensaje entero más adelante (Rei, 30-11: ante «¿qué descuento
+  // me hacen?» repitió el saludo). Siempre rojo, diga lo que diga el juez.
+  // Solo si ese primer mensaje es un saludo: volver a saludar a mitad de la
+  // conversación nunca es correcto; repetir la dirección que le volvieron a
+  // preguntar, o una despedida, sí puede serlo, y eso lo juzga el juez.
+  const primero = delAgente[0] ? normalizar(delAgente[0].text) : "";
+  const saluda = /^¡?\s*(hola|buen[oa]s|buen d[ií]a|qu[eé] tal|gracias por escribir)/.test(primero);
+  const repetido =
+    saluda && primero.length >= 60 ? delAgente.slice(1).find((t) => normalizar(t.text) === primero) : undefined;
+  if (repetido) {
+    return {
+      veredicto: "rojo",
+      hallazgos: [
+        ...hallazgos,
+        { tipo: "tono", evidencia: `El agente repitió el mismo mensaje: «${repetido.text.slice(0, 160)}»` },
+      ],
+    };
+  }
   if (hallazgos.length === veredicto.hallazgos.length) return veredicto;
   // Sin nada en pie no queda de qué acusar: verde. Si algo queda, manda el juez.
   return { veredicto: hallazgos.length === 0 ? "verde" : veredicto.veredicto, hallazgos };
