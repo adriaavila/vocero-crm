@@ -1,3 +1,48 @@
+# Rei: Vocero para preventas inmobiliarias en Bolivia
+
+Giro: preventa residencial (Santorini, Tarija).\
+Demo: https://demo.reiprop.tech · Video: `<enlace>`\
+Código: [github.com/adriaavila/vocero-crm](https://github.com/adriaavila/vocero-crm) (fork de [kevinrivm/vocero-crm](https://github.com/kevinrivm/vocero-crm), `BRAND=rei`)
+
+## Qué demuestra
+
+- Responde bien: Laboratorio X → Y → Z sobre 100 en tres corridas.
+- Con compradores reales: N conversaciones, mediana de S segundos, N visitas.
+- Nunca inventa un precio: USD y Bs salen del catálogo, con cambio y fecha.
+
+## Qué existía y qué hice en el hackathon
+
+- Ya existía: Rei multi-tenant, catálogo, matching, agenda, Laboratorio.
+- En el hackathon: 4 personas bolivianas en el Laboratorio, Santorini
+  configurado, piloto en su número real y tres corridas medidas.
+
+## Cómo está hecho
+
+- El modelo redacta, el CRM garantiza: acciones cerradas, matching
+  determinístico, agenda inviolable, cerebro Nea sin estado.
+- Cada agencia aislada por `organization_id`; nada se entrena entre clientes.
+
+```mermaid
+flowchart LR
+  C[Comprador en WhatsApp] -->|mensaje| W[Webhook de Meta]
+  W --> CRM
+  subgraph CRM["Vocero CRM (BRAND=rei) · una agencia = un organization_id"]
+    I[Bandeja] --> D[Despacho del turno]
+    G[Guardia de salida] --> S[Envío]
+    CAT[("Catálogo: unidades, USD y Bs")]
+    AG[("Agenda de visitas")]
+    PL[Pipeline]
+  end
+  D -->|historial + catálogo| N["Nea · cerebro sin estado (/dispatch)"]
+  N -->|borrador + acciones cerradas| G
+  G -. "matching determinístico" .-> CAT
+  G -. "solo huecos libres" .-> AG
+  G -. "avanza el lead" .-> PL
+  S -->|respuesta| C
+```
+
+---
+
 # Vocero CRM — fork de agencia
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
