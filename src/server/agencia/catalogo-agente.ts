@@ -9,6 +9,8 @@ import {
   PROPERTY_KIND_LABELS,
   derivedTitle,
 } from "@/lib/realty/catalog";
+import { partesDePrecio, reglaDeMontos, SIN_PRECIOS, type Precios } from "@/lib/realty/cotizador";
+import { leerPrecios } from "@/server/agencia/precios-preventa";
 import { isRealtyOrg } from "@/server/agencia/vertical";
 import { listProperties } from "@/server/realty/properties";
 import type { CatalogProperty } from "@/server/lab/personas";
@@ -34,8 +36,16 @@ export const DESCRIPCION_MAX = 450;
 export const CATALOGO_ENCABEZADO =
   "CATÁLOGO DE PROPIEDADES DISPONIBLES (también es tu fuente de verdad: usa los precios, zonas y formas de pago EXACTOS de aquí; no ofrezcas propiedades que no estén en esta lista ni inventes datos que no aparezcan aquí o en el conocimiento. Si el cliente pregunta qué tienen o pide algo barato, nómbrale 2 o 3 de esta lista con su precio, empezando por la más barata si pidió barato, ANTES de cualquier pregunta para calificarlo; eso va antes que el orden de preguntas de las instrucciones):";
 
-/** Una línea por propiedad. PURA. */
-export function renderCatalogo(properties: CatalogProperty[]): string {
+/**
+ * Una línea por propiedad. PURA. Con cambio o plan de preventa cargados, cada
+ * línea lleva además su equivalente en Bs y su plan, ya calculados
+ * (`lib/realty/cotizador`): el modelo los repite, no los calcula.
+ */
+export function renderCatalogo(
+  properties: CatalogProperty[],
+  precios: Precios = SIN_PRECIOS,
+  ahora: Date = new Date()
+): string {
   return properties
     .slice(0, CATALOGO_MAX)
     .map((p) => {
@@ -50,6 +60,7 @@ export function renderCatalogo(properties: CatalogProperty[]): string {
         `${kind} en ${operation}`,
         formatZone(p.neighborhood, p.city),
         formatPrice(p.price, p.currency),
+        ...partesDePrecio(p, precios, ahora),
         p.bedrooms != null ? `${p.bedrooms} dorm` : null,
         payments.length ? `pago: ${payments.join(", ")}` : null,
       ]
@@ -80,7 +91,14 @@ export async function catalogoParaPrompt(organizationId: string): Promise<string
       pageSize: CATALOGO_MAX,
     });
     if (properties.length === 0) return null;
-    return `${CATALOGO_ENCABEZADO}\n${renderCatalogo(properties)}`;
+    const precios = await leerPrecios(organizationId);
+    const ahora = new Date();
+    // ponytail: la fecha del cambio se escribe en hora de Bolivia (único cliente con
+    // cambio hoy); pasar `businessTimezone` del perfil cuando otra zona lo cargue.
+    const regla = reglaDeMontos(precios, ahora);
+    return [CATALOGO_ENCABEZADO, regla, renderCatalogo(properties, precios, ahora)]
+      .filter(Boolean)
+      .join("\n");
   } catch (err) {
     // Sin catálogo el agente contesta igual, solo con el conocimiento.
     console.error("[agente] no se pudo leer el catálogo:", err);
