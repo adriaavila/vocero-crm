@@ -69,13 +69,30 @@ const MENSAJES_DEL_CLIENTE = 50;
  * el catálogo (todas las propiedades y sus fichas, también las vendidas: su precio no es
  * inventado, con su equivalente en Bs y su plan), el conocimiento, y lo que escribió el cliente en esta conversación.
  *
- * `null` = no aplica (no es inmobiliaria): allok no cambia.
+ * `null` = no aplica (no es inmobiliaria: allok no cambia) o no se pudo
+ * revisar. Un fallo de lectura no tumba el turno: el mensaje sale como antes
+ * de que existiera el cortafuegos, igual que el agente contesta sin catálogo
+ * si no lo puede leer.
  */
 export async function revisarMontos(
   organizationId: string,
   conversationId: string,
   texto: string,
   ahora: Date = new Date()
+): Promise<Veredicto | null> {
+  try {
+    return await revisarMontosOrThrow(organizationId, conversationId, texto, ahora);
+  } catch (err) {
+    console.error("[cortafuegos] no se pudo revisar los montos:", err);
+    return null;
+  }
+}
+
+async function revisarMontosOrThrow(
+  organizationId: string,
+  conversationId: string,
+  texto: string,
+  ahora: Date
 ): Promise<Veredicto | null> {
   if (!(await isRealtyOrg(organizationId))) return null;
   const db = getDb();
