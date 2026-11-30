@@ -24,21 +24,10 @@ Código: [github.com/adriaavila/vocero-crm](https://github.com/adriaavila/vocero
 
 ```mermaid
 flowchart LR
-  C[Comprador en WhatsApp] -->|mensaje| W[Webhook de Meta]
-  W --> CRM
-  subgraph CRM["Vocero CRM (BRAND=rei) · una agencia = un organization_id"]
-    I[Bandeja] --> D[Despacho del turno]
-    G[Guardia de salida] --> S[Envío]
-    CAT[("Catálogo: unidades, USD y Bs")]
-    AG[("Agenda de visitas")]
-    PL[Pipeline]
-  end
-  D -->|historial + catálogo| N["Nea · cerebro sin estado (/dispatch)"]
-  N -->|borrador + acciones cerradas| G
-  G -. "matching determinístico" .-> CAT
-  G -. "solo huecos libres" .-> AG
-  G -. "avanza el lead" .-> PL
-  S -->|respuesta| C
+  C["Comprador<br/>en WhatsApp"] -->|mensaje| CRM["Vocero CRM · BRAND=rei<br/>una agencia = un organization_id"]
+  CRM -->|historial + catálogo| N["Nea<br/>cerebro sin estado"]
+  N -->|borrador + acciones cerradas| G["Guardia del CRM"]
+  G -->|"precio del catálogo · hueco libre de la agenda · lead al pipeline"| C
 ```
 
 ---
