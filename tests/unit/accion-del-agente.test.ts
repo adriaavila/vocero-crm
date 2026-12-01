@@ -55,6 +55,11 @@ describe("reglas del dueño sobre visitas", () => {
     expect(reglasPasanVisitas(null)).toBe(false);
   });
 
+  it("«la agendas tú» se lee aunque termine en tilde (Rei, 01-12)", () => {
+    expect(reglasPasanVisitas("- Ya quedó agendada una visita (la agendas tú con los horarios disponibles).")).toBe(false);
+    expect(reglasPasanVisitas("- Pide visita, o acepta tu propuesta de visita.")).toBe(true);
+  });
+
   it("lee el mensaje al pasar", () => {
     expect(mensajeAlPasar(REGLAS)).toMatch(/^Te paso con Marcelo/);
     expect(mensajeAlPasar("- Pide visita")).toBeNull();

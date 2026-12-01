@@ -99,8 +99,10 @@ export function reglasPasanVisitas(escalationRules: string | null | undefined): 
       (l) =>
         /\bvisit/i.test(l) &&
         !/mensaje al pasar/i.test(l) &&
+        // `\b` no ve la «ú» como letra: «agéndalas tú» no cerraba la
+        // palabra y la regla se leía como «pasa las visitas» (Rei, 01-12).
         !/\b(no|nunca|jam[aá]s)\b/i.test(l) &&
-        !/ag[eé]nd[a-z]*\s+t[uú]\b/i.test(l)
+        !/ag[eé]nd[a-z]*\s+t[uú](?![\wáéíóúñ])/i.test(l)
     );
 }
 
