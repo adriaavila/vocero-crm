@@ -82,6 +82,12 @@ describe("prometeTraspaso", () => {
     expect(prometeTraspaso("Quedo pendiente por vos. Marcelo te escribe mañana tempranito 🙂")).toBe(true);
     expect(prometeTraspaso("Si quieres, Marcelo te llama.")).toBe(false);
   });
+
+  it("«¿cuál te llama la atención?» no es un traspaso (Rei, 01-12)", () => {
+    expect(prometeTraspaso("Todas de 148 m² con patio propio. ¿Cuál te llama la atención?")).toBe(false);
+    expect(prometeTraspaso("¿Qué te llama más la atención?")).toBe(false);
+    expect(prometeTraspaso("Marcelo te llama en un ratito.")).toBe(true);
+  });
 });
 
 describe("corregirAccion", () => {
