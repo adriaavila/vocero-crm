@@ -50,6 +50,8 @@ const prefixes = {
   pushSubscription: "psub",
   // Fork — avisos de cumplimiento de Meta (desautorizar / borrar datos).
   metaSolicitud: "msol",
+  // Fork — imágenes y documentos que el agente puede mandar (`agent_material`).
+  agentMaterial: "amat",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

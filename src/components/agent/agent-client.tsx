@@ -22,6 +22,7 @@ import { ActivarSection } from "@/components/agencia/activar";
 import { useBusinessHours } from "@/components/agencia/horario-respuesta";
 import { SetupProgressNav } from "@/components/agencia/setup-progress";
 import { TuNegocio } from "@/components/agencia/tu-negocio";
+import { MaterialesAgente } from "@/components/agencia/materiales-agente";
 import { SYSTEM_STATE_EVENT } from "@/components/agencia/allok/system-state";
 import { postKbEntry, saveResult, type SaveResult } from "@/lib/negocio";
 import type { SetupProgress } from "@/server/agencia/setup-progress";
@@ -334,6 +335,9 @@ export function AgentClient({
           saveTone={(tone) => putProfile({ tone })}
           onChanged={refetch}
         />
+
+        {/* Fork — imágenes/PDF que el agente manda (server/agencia/materiales.ts). */}
+        <MaterialesAgente />
 
         <ActivarSection
           enabled={profile.enabled}
