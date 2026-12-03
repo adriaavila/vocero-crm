@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { renderKb } from "@/server/ai/prompts";
 // Capa de agencia: los frenos del piloto viajan con el perfil (server/agencia/).
 import { conocimientoDeAgencia, perfilDeAgencia } from "@/server/agencia/bot-perfil";
+import { materialesParaElAgente, type MaterialParaAgente } from "@/server/agencia/materiales";
 
 type AgentProfile = typeof schema.agentProfile.$inferSelect;
 type KbEntry = typeof schema.kbEntry.$inferSelect;
@@ -32,6 +33,12 @@ export function serializeBotProfile(profile: AgentProfile, kb: KbEntry[]) {
 export type BotProfile = ReturnType<typeof serializeBotProfile> & {
   profile: ReturnType<typeof serializeBotProfile>["profile"] &
     Awaited<ReturnType<typeof perfilDeAgencia>>;
+  /**
+   * Fork — imágenes/PDF que el agente puede mandar con
+   * `POST /api/bot/materials/send` (`server/agencia/materiales.ts`). Aditivo:
+   * un cerebro que no lo conoce lo ignora.
+   */
+  materials: MaterialParaAgente[];
 };
 
 /**
@@ -63,5 +70,13 @@ export async function buildBotProfile(organizationId: string): Promise<BotProfil
     instructions: base.profile.instructions,
     kb: base.kb,
   });
-  return { ...base, kb: kbConCatalogo, profile: { ...base.profile, ...agencia, instructions } };
+  // Fork — lo que el agente puede mandar. Un fallo aquí no tumba el perfil:
+  // el agente sigue contestando, solo que sin materiales.
+  const materials = await materialesParaElAgente(organizationId).catch(() => []);
+  return {
+    ...base,
+    kb: kbConCatalogo,
+    profile: { ...base.profile, ...agencia, instructions },
+    materials,
+  };
 }
