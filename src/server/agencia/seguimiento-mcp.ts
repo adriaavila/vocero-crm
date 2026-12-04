@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { fichaSinLectura, lecturaDeFicha } from "@/lib/lectura";
 
 /**
  * Capa de agencia (fork) — seguimiento de solo lectura para un asistente
@@ -122,16 +123,56 @@ export type Pendiente = {
   ultimo_entrante_en: string | null;
   horas_desde_ultimo: number;
   ficha: Record<string, unknown> | null;
+  /** «Leyó tu chat»: la nota que dejó la lectura, o `null` si no se ha leído. */
+  lectura: LecturaSeguimiento | null;
   notas: string | null;
 };
 
-/** Primero quien espera respuesta, luego por prioridad, luego el más reciente. */
+export type LecturaSeguimiento = {
+  intencion: string;
+  intencion_texto: string;
+  /** Pidió visitar o preguntó cómo pagar: a este se le llama hoy. */
+  caliente: boolean;
+  resumen: string | null;
+  casa: string | null;
+  siguiente_paso: string | null;
+  dijo: string | null;
+};
+
+/** PURA: separa la nota de la lectura del resto de la ficha. */
+export function partirFicha(ficha: Record<string, unknown> | null | undefined): {
+  ficha: Record<string, unknown> | null;
+  lectura: LecturaSeguimiento | null;
+} {
+  if (!ficha) return { ficha: null, lectura: null };
+  const v = lecturaDeFicha(ficha);
+  return {
+    ficha: fichaSinLectura(ficha),
+    lectura: v && {
+      intencion: v.intencion,
+      intencion_texto: v.intencionLabel,
+      caliente: v.caliente,
+      resumen: v.resumen,
+      casa: v.casa,
+      siguiente_paso: v.paso,
+      dijo: v.dijo,
+    },
+  };
+}
+
+/**
+ * Primero quien espera respuesta, luego por prioridad, luego quien pidió
+ * visitar o preguntó cómo pagar, luego el más reciente.
+ */
 export function ordenarPendientes(items: Pendiente[]): Pendiente[] {
   return [...items].sort((a, b) => {
     if (a.motivo !== b.motivo) return a.motivo === "cliente_espera" ? -1 : 1;
     const pa = PESO_PRIORIDAD[a.prioridad ?? ""] ?? 3;
     const pb = PESO_PRIORIDAD[b.prioridad ?? ""] ?? 3;
     if (pa !== pb) return pa - pb;
+    const ca = a.lectura?.caliente ? 0 : 1;
+    const cb = b.lectura?.caliente ? 0 : 1;
+    if (ca !== cb) return ca - cb;
     return a.horas_desde_ultimo - b.horas_desde_ultimo;
   });
 }
@@ -250,7 +291,7 @@ export async function pendientesDeSeguimiento(
       ultimo_mensaje_en: m.createdAt.toISOString(),
       ultimo_entrante_en: c.lastInboundAt?.toISOString() ?? null,
       horas_desde_ultimo: Math.round((minutos / 60) * 10) / 10,
-      ficha: c.ficha ?? null,
+      ...partirFicha(c.ficha),
       notas: recorta(c.notes, 600),
     });
   }
@@ -325,7 +366,7 @@ export async function conversacionDeContacto(
     prioridad: conv.priority,
     ia_atiende: conv.aiEnabled && !conv.handoffAt,
     ultimo_entrante_en: conv.lastInboundAt?.toISOString() ?? null,
-    ficha: conv.ficha ?? null,
+    ...partirFicha(conv.ficha),
     notas: recorta(conv.notes, 1500),
     mensajes: msgs.reverse().map((m) => ({
       en: m.createdAt.toISOString(),
@@ -429,7 +470,7 @@ export const HERRAMIENTAS = [
   {
     name: "pendientes_de_seguimiento",
     description:
-      "Lista de solo lectura de los contactos a los que una persona del equipo debería escribirle: los que esperan respuesta (motivo cliente_espera) y los que llevan horas_silencio callados después de nuestro último mensaje (motivo silencio). Ordenada por urgencia y prioridad. Excluye ganados y perdidos. Teléfonos con los últimos 4 dígitos; wa_link abre el chat (úsalo solo como link, no escribas el número).",
+      "Lista de solo lectura de los contactos a los que una persona del equipo debería escribirle: los que esperan respuesta (motivo cliente_espera) y los que llevan horas_silencio callados después de nuestro último mensaje (motivo silencio). Ordenada por urgencia y prioridad. Excluye ganados y perdidos. Teléfonos con los últimos 4 dígitos; wa_link abre el chat (úsalo solo como link, no escribas el número). Si el chat ya se leyó, `lectura` trae la intención del cliente, la casa, el siguiente paso sugerido y su frase textual; `caliente` marca a quien pidió visitar o preguntó cómo pagar.",
     inputSchema: {
       type: "object",
       properties: {

@@ -26,6 +26,11 @@ Sin las dos variables la ruta responde 404. La clave va en `Authorization: Beare
 | `visitas_proximas` `{dias?}` | Citas agendadas de los próximos días con la zona horaria del negocio. |
 | `resumen_pipeline` | Leads por etapa y prioridad. |
 
+Con «Leyó tu chat» encendido (`LECTURA_CHATS`), `pendientes_de_seguimiento` y `conversacion`
+traen además `lectura`: `intencion`, `intencion_texto`, `caliente` (pidió visitar o preguntó
+cómo pagar), `resumen`, `casa`, `siguiente_paso` y `dijo` (la frase textual del cliente). A
+igual motivo y prioridad, los `caliente` van primero. `ficha` ya no repite esas claves.
+
 Teléfonos: los últimos 4 dígitos en `tel_ultimos4`, y el número completo solo dentro de
 `wa_link` (`https://wa.me/<número>`) para abrir el chat de un toque (decisión del operador,
 2026-12-04); `null` para contactos `bsuid:` sin teléfono. Todo pasa por `scoped()` con la organización de
