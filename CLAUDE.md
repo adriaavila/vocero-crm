@@ -111,7 +111,8 @@ mandárselo a Kevin como PR: lo que él acepte deja de ser un conflicto futuro.
   clave propia (`SEGUIMIENTO_MCP_KEY`) atada a una organización
   (`SEGUIMIENTO_MCP_ORG`) para que un asistente como Hermes arme la lista de
   seguimiento del día. Solo lee, nunca envía; teléfonos con los últimos 4
-  dígitos; apagado (404) sin las variables. Ver docs/seguimiento-mcp.md.
+  dígitos y el completo solo dentro de `wa_link` (wa.me); apagado (404) sin
+  las variables. Ver docs/seguimiento-mcp.md.
 - **Controles de piloto**: mensajes de activación, allowlist de números,
   proveedor de IA por organización, prueba real por WhatsApp (WAHA).
 

@@ -79,7 +79,9 @@ d("seguimiento MCP (BD real)", () => {
     ]);
     const ada = r.pendientes[0]!;
     expect(ada.tel_ultimos4).toBe("0001");
-    expect(JSON.stringify(r)).not.toContain("59170000001");
+    expect(ada.wa_link).toBe("https://wa.me/59170000001");
+    // El número completo solo viaja dentro del link.
+    expect(JSON.stringify({ ...r, pendientes: r.pendientes.map((p) => ({ ...p, wa_link: null })) })).not.toContain("59170000001");
     expect(ada.etapa).toBe("Interesado");
     expect(ada.ultimo_habla).toBe("cliente");
     expect(ada.ventana_24h_abierta).toBe(true);
@@ -92,6 +94,7 @@ d("seguimiento MCP (BD real)", () => {
     const c = await conversacionDeContacto(org, `ct_silencio_${org}`, 10);
     expect(c?.mensajes.map((m) => m.habla)).toEqual(["cliente", "agente"]);
     expect(c?.notas).toBe("Nota de Maureen");
+    expect(c?.wa_link).toBe("https://wa.me/59170000002");
     expect(await conversacionDeContacto(org, `ct_x_${otra}`, 10)).toBeNull();
   });
 
