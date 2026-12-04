@@ -99,8 +99,10 @@ export function reglasPasanVisitas(escalationRules: string | null | undefined): 
       (l) =>
         /\bvisit/i.test(l) &&
         !/mensaje al pasar/i.test(l) &&
+        // `\b` no ve la «ú» como letra: «agéndalas tú» no cerraba la
+        // palabra y la regla se leía como «pasa las visitas» (Rei, 01-12).
         !/\b(no|nunca|jam[aá]s)\b/i.test(l) &&
-        !/ag[eé]nd[a-z]*\s+t[uú]\b/i.test(l)
+        !/ag[eé]nd[a-z]*\s+t[uú](?![\wáéíóúñ])/i.test(l)
     );
 }
 
@@ -140,7 +142,8 @@ export function prometeTraspaso(text: string): boolean {
     /\b(te paso con|te paso a|te comunico con|ya le avis[eé]|ya avis[eé]|ya le pas[eé]|te derivo)\b/.test(t) ||
     /\b(estamos|estoy) coordinando el paso\b/.test(t) ||
     // «Marcelo te escribe mañana tempranito» (Rei, 27-10) sin pasarlo.
-    /\b(te escribe|te va a escribir|te contacta|te va a contactar|te contactar[aá]|te llama|te va a llamar)\b/.test(t)
+    // «¿Cuál te llama la atención?» no es una llamada (Rei, 01-12).
+    /\b(te escribe|te va a escribir|te contacta|te va a contactar|te contactar[aá]|te llama(?!\s+(?:m[aá]s\s+)?la\s+atenci[oó]n)|te va a llamar)\b/.test(t)
   );
 }
 

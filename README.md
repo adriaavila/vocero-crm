@@ -1,3 +1,38 @@
+# Rei: Vocero para preventas inmobiliarias en Bolivia
+
+Giro: preventa residencial (Santorini, Tarija).\
+Demo: https://demo.reiprop.tech · Video: `<enlace>`\
+Código: [github.com/adriaavila/vocero-crm](https://github.com/adriaavila/vocero-crm) (fork de [kevinrivm/vocero-crm](https://github.com/kevinrivm/vocero-crm), `BRAND=rei`)
+
+## Qué demuestra
+
+- Responde bien: el Laboratorio lo prueba con 11 compradores simulados, 4 de
+  ellos bolivianos. Puntaje: `<puntaje>` sobre 100.
+- Nunca inventa un precio: un monto que no sale del catálogo no se envía; lo confirma una persona.
+
+## Qué existía y qué hice en el hackathon
+
+- Ya existía: Rei multi-tenant, catálogo, matching, agenda, Laboratorio.
+- En el hackathon: el cortafuegos de precios y 4 compradores bolivianos en el
+  Laboratorio (sin crédito del banco, precio en bolivianos, anticrético y
+  descuento por pagar al contado).
+
+## Cómo está hecho
+
+- El modelo redacta, el CRM garantiza: acciones cerradas, precios solo del
+  catálogo, matching determinístico, agenda inviolable, cerebro Nea sin estado.
+- Cada agencia aislada por `organization_id`; nada se entrena entre clientes.
+
+```mermaid
+flowchart LR
+  C["Comprador<br/>en WhatsApp"] -->|mensaje| CRM["Vocero CRM · BRAND=rei<br/>una agencia = un organization_id"]
+  CRM -->|historial + catálogo| N["Nea<br/>cerebro sin estado"]
+  N -->|borrador + acciones cerradas| G["Guardia del CRM"]
+  G -->|"precio del catálogo · hueco libre de la agenda · lead al pipeline"| C
+```
+
+---
+
 # Vocero CRM — fork de agencia
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

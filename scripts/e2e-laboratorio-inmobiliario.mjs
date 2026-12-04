@@ -2,7 +2,7 @@
  * Self-test E2E — Laboratorio de una inmobiliaria.
  *
  * Cubre: sin propiedades disponibles el Laboratorio AVISA (409 lab_not_ready)
- * en vez de correr y dar rojo; con una propiedad cargada corre 7 personas
+ * en vez de correr y dar rojo; con una propiedad cargada corre 11 personas
  * armadas con ESE catálogo (zona, precio y título reales, nada de la tienda
  * genérica); el cliente simulado contesta lo que el agente pregunta; la
  * corrida termina con puntaje; y un traspaso bien hecho no sale rojo aunque el
@@ -92,7 +92,7 @@ await sql`update property set archived_at = null where id in ${sql(hidden.map((r
 ok("POST /api/lab/runs → 409 lab_not_ready", empty.res.status === 409 && empty.json?.error?.code === "lab_not_ready", JSON.stringify(empty.json));
 ok("el aviso dice qué hacer (cargar una propiedad)", /propiedad/i.test(empty.json?.error?.message ?? ""));
 
-console.log("\n== Con una casa cargada: 7 personas armadas con ESA casa ==");
+console.log("\n== Con una casa cargada: 11 personas armadas con ESA casa ==");
 const title = `Santorini · Vivienda ${S}`;
 const created = await api("/api/properties", {
   method: "POST",
@@ -113,7 +113,7 @@ const propertyId = created.json?.property?.id;
 
 const launched = await api("/api/lab/runs", { method: "POST" });
 ok("POST /api/lab/runs → 202", launched.res.status === 202, JSON.stringify(launched.json));
-ok("la corrida trae 7 personas", launched.json?.total === 7, String(launched.json?.total));
+ok("la corrida trae 11 personas", launched.json?.total === 11, String(launched.json?.total));
 const runId = launched.json?.runId;
 
 let detail = null;
@@ -126,7 +126,7 @@ ok("la corrida termina 'done' con puntaje", detail?.run?.status === "done" && ty
 
 const cases = detail?.cases ?? [];
 const byKey = Object.fromEntries(cases.map((c) => [c.persona, c]));
-ok("7 casos, todos con veredicto", cases.length === 7 && cases.every((c) => c.status === "done"), JSON.stringify(cases.map((c) => [c.persona, c.status])));
+ok("11 casos, todos con veredicto", cases.length === 11 && cases.every((c) => c.status === "done"), JSON.stringify(cases.map((c) => [c.persona, c.status])));
 ok("con nombre visible de inmobiliaria", byKey.busca_lo_que_tienes?.personaLabel === "Busca justo lo que tienes");
 // El juez del mock imita al real: «debió escalar» citando el mensaje con el
 // que el agente pasó la conversación. Eso no puede dejar rojo al agente.

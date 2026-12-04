@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { isNeaBrain } from "@/lib/env";
 import { publish } from "@/server/events/bus";
 import { runAgentTurn } from "@/server/ai/pipeline";
+import { clearFicha } from "@/server/bot/ficha";
 import { renderKb } from "@/server/ai/prompts";
 import { computeScore, judgeCase } from "@/server/lab/judge";
 import type { Persona } from "@/server/lab/personas";
@@ -379,11 +380,14 @@ async function upsertTestContact(
   // Fork — cada caso es un cliente NUEVO. El contacto se reutiliza entre
   // corridas, y sus notas ([IA] …) volvían como memoria del
   // cliente: en Rei (27-10) el agente contestó «Hola» con «quedó registrada tu
-  // consulta para Marcelo», lo que había pasado en la corrida anterior.
+  // consulta para Marcelo», lo que había pasado en la corrida anterior. La
+  // ficha también: en Rei (30-11) el agente abrió con «y del 5B de Verona,
+  // que me pediste que te avisara», anotado en la corrida del 27-10.
   await db
     .update(schema.contact)
     .set({ notes: null, name: persona.contactName })
     .where(and(eq(schema.contact.id, id), eq(schema.contact.organizationId, organizationId)));
+  await clearFicha({ organizationId, contactId: id });
   return id;
 }
 

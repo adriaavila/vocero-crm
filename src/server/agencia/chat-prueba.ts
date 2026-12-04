@@ -22,7 +22,13 @@ export const CHAT_PRUEBA_DAILY_LIMIT = 60;
 export const CHAT_PRUEBA_TEXT_MAX = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type ChatLine = { id: string; from: "cliente" | "agente"; text: string };
+export type ChatLine = {
+  id: string;
+  from: "cliente" | "agente";
+  text: string;
+  /** Imagen que mandó el agente (un material, `server/agencia/materiales.ts`). */
+  imageAssetId?: string;
+};
 export type ChatPrueba = { lines: ChatLine[]; handoff: string | null };
 
 async function testContact(organizationId: string): Promise<string> {
@@ -71,14 +77,35 @@ async function newConversation(organizationId: string, contactId: string): Promi
 
 async function read(organizationId: string, conversationId: string, handoffReason: string | null, handoffAt: Date | null): Promise<ChatPrueba> {
   const messages = await getDb()
-    .select({ id: schema.message.id, direction: schema.message.direction, text: schema.message.text })
+    .select({
+      id: schema.message.id,
+      direction: schema.message.direction,
+      text: schema.message.text,
+      mediaId: schema.mediaAsset.id,
+      mediaKind: schema.mediaAsset.kind,
+      mediaName: schema.mediaAsset.fileName,
+    })
     .from(schema.message)
+    .leftJoin(schema.mediaAsset, eq(schema.message.mediaAssetId, schema.mediaAsset.id))
     .where(and(scoped(schema.message.organizationId, organizationId), eq(schema.message.conversationId, conversationId)))
     .orderBy(asc(schema.message.createdAt));
+  const lines: ChatLine[] = [];
+  for (const m of messages) {
+    const from = m.direction === "in" ? ("cliente" as const) : ("agente" as const);
+    if (m.text) {
+      lines.push({ id: m.id, from, text: m.text });
+    } else if (from === "agente" && m.mediaId) {
+      // Un material que mandó el agente: sin texto propio, con su archivo.
+      const name = m.mediaName ?? "archivo";
+      lines.push(
+        m.mediaKind === "image"
+          ? { id: m.id, from, text: name, imageAssetId: m.mediaId }
+          : { id: m.id, from, text: `📎 ${name}` },
+      );
+    }
+  }
   return {
-    lines: messages
-      .filter((m) => m.text)
-      .map((m) => ({ id: m.id, from: m.direction === "in" ? ("cliente" as const) : ("agente" as const), text: m.text! })),
+    lines,
     handoff: handoffAt ? (handoffReason ?? "otro") : null,
   };
 }
