@@ -5,6 +5,7 @@ vi.mock("@/lib/db", () => ({ getDb: () => ({}), schema: {} }));
 import {
   atenderMcp,
   claveValida,
+  linkWhatsApp,
   motivoDeSeguimiento,
   ordenarPendientes,
   quienHablo,
@@ -192,6 +193,13 @@ describe("reglas de seguimiento", () => {
   it("últimos 4 dígitos, nunca el teléfono completo", () => {
     expect(ultimos4("59178254440", "59178254440")).toBe("4440");
     expect(ultimos4(null, "bsuid:abc")).toBeNull();
+  });
+
+  it("wa_link abre el chat con el número; sin número, null", () => {
+    expect(linkWhatsApp("+591 78254440", "59178254440")).toBe("https://wa.me/59178254440");
+    expect(linkWhatsApp(null, "59170000001")).toBe("https://wa.me/59170000001");
+    expect(linkWhatsApp(null, "bsuid:abc123")).toBeNull();
+    expect(linkWhatsApp("123", "bsuid:x")).toBeNull();
   });
 
   const base = { hablante: "cliente" as const, iaAtiende: false, etapaTipo: "open", minutosDesdeUltimo: 5, horasSilencio: 24 };

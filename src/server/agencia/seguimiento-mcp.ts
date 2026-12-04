@@ -15,7 +15,9 @@ import { scoped } from "@/lib/db/tenant";
  *    puede mandar mensajes por `/api/bot/messages`;
  *  - está atada a UNA organización (`SEGUIMIENTO_MCP_ORG`): la clave no puede
  *    leer otro negocio aunque la instancia sea multitenant;
- *  - no devuelve teléfonos completos: solo los últimos 4 dígitos;
+ *  - el número completo solo viaja dentro de `wa_link` (https://wa.me/…), para
+ *    que la persona que vende abra el chat de un toque; en el texto, solo los
+ *    últimos 4 dígitos (decisión del operador, 2026-12-04);
  *  - sin las dos variables, la ruta responde 404 (módulo apagado).
  */
 
@@ -61,6 +63,18 @@ export function ultimos4(phone: string | null, waIdentity: string): string | nul
   return digits.length >= 4 ? digits.slice(-4) : null;
 }
 
+/**
+ * Link que abre el chat en WhatsApp (https://wa.me/<dígitos>). Sale del
+ * teléfono, o de `wa_identity` cuando es un teléfono normalizado; un contacto
+ * `bsuid:` no tiene número y devuelve null.
+ */
+export function linkWhatsApp(phone: string | null, waIdentity: string): string | null {
+  const fuente = phone ?? (waIdentity.startsWith("bsuid:") ? null : waIdentity);
+  if (!fuente) return null;
+  const digits = fuente.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 ? `https://wa.me/${digits}` : null;
+}
+
 export type Motivo = "cliente_espera" | "silencio";
 
 export type CandidataInput = {
@@ -95,6 +109,7 @@ export type Pendiente = {
   contact_id: string;
   nombre: string;
   tel_ultimos4: string | null;
+  wa_link: string | null;
   motivo: Motivo;
   etapa: string | null;
   prioridad: string | null;
@@ -222,6 +237,7 @@ export async function pendientesDeSeguimiento(
       contact_id: c.contactId,
       nombre: c.name,
       tel_ultimos4: ultimos4(c.phone, c.waIdentity),
+      wa_link: linkWhatsApp(c.phone, c.waIdentity),
       motivo,
       etapa: c.stageName,
       prioridad: c.priority,
@@ -304,6 +320,7 @@ export async function conversacionDeContacto(
     contact_id: contactId,
     nombre: conv.name,
     tel_ultimos4: ultimos4(conv.phone, conv.waIdentity),
+    wa_link: linkWhatsApp(conv.phone, conv.waIdentity),
     etapa: conv.stageName,
     prioridad: conv.priority,
     ia_atiende: conv.aiEnabled && !conv.handoffAt,
@@ -412,7 +429,7 @@ export const HERRAMIENTAS = [
   {
     name: "pendientes_de_seguimiento",
     description:
-      "Lista de solo lectura de los contactos a los que una persona del equipo debería escribirle: los que esperan respuesta (motivo cliente_espera) y los que llevan horas_silencio callados después de nuestro último mensaje (motivo silencio). Ordenada por urgencia y prioridad. Excluye ganados y perdidos. Teléfonos solo con los últimos 4 dígitos.",
+      "Lista de solo lectura de los contactos a los que una persona del equipo debería escribirle: los que esperan respuesta (motivo cliente_espera) y los que llevan horas_silencio callados después de nuestro último mensaje (motivo silencio). Ordenada por urgencia y prioridad. Excluye ganados y perdidos. Teléfonos con los últimos 4 dígitos; wa_link abre el chat (úsalo solo como link, no escribas el número).",
     inputSchema: {
       type: "object",
       properties: {

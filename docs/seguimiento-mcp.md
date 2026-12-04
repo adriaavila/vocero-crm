@@ -26,7 +26,9 @@ Sin las dos variables la ruta responde 404. La clave va en `Authorization: Beare
 | `visitas_proximas` `{dias?}` | Citas agendadas de los próximos días con la zona horaria del negocio. |
 | `resumen_pipeline` | Leads por etapa y prioridad. |
 
-Teléfonos: solo los últimos 4 dígitos. Todo pasa por `scoped()` con la organización de
+Teléfonos: los últimos 4 dígitos en `tel_ultimos4`, y el número completo solo dentro de
+`wa_link` (`https://wa.me/<número>`) para abrir el chat de un toque (decisión del operador,
+2026-12-04); `null` para contactos `bsuid:` sin teléfono. Todo pasa por `scoped()` con la organización de
 la variable, nunca con un dato que mande el cliente MCP.
 
 ## Hermes Agent
