@@ -13,6 +13,7 @@ import { ConversationList } from "./conversation-list";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
 import { ContactPanel } from "./contact-panel";
+import { LecturaBanner } from "@/components/agencia/lectura-banner";
 import { EnsenarDialog } from "@/components/agencia/ensenar-dialog";
 import { useToast } from "@/components/ui/toast-provider";
 import { momentosParaEnsenar, type Momento } from "@/lib/ensenar";
@@ -442,6 +443,8 @@ export function InboxClient({
                 </button>
               )}
             </header>
+            {/* Capa de agencia: en qué quedó este chat, según «leyó tu chat». */}
+            <LecturaBanner contactId={selected.contact.id} version={selected.lastMessageAt} />
             {momentoActivo && ensenando && (
               <EnsenarDialog
                 momento={momentoActivo}

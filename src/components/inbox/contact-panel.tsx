@@ -17,6 +17,9 @@ import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FichaPanel } from "@/components/ficha-panel";
+// Capa de agencia: la nota de «leyó tu chat» va aparte de la ficha editable.
+import { LecturaCard } from "@/components/agencia/lectura-card";
+import { fichaSinLectura } from "@/lib/lectura";
 
 const HANDOFF_LABELS: Record<string, string> = {
   cliente: "El cliente pidió un humano",
@@ -404,7 +407,8 @@ export function ContactPanel({
 
         {/* Ficha: lo que se SABE del lead. Va antes de Notas —lo que alguien
             OPINA— porque es lo que se consulta a mitad de una conversación. */}
-        <FichaPanel ficha={ficha} onSave={saveFicha} />
+        <LecturaCard ficha={ficha} />
+        <FichaPanel ficha={fichaSinLectura(ficha)} onSave={saveFicha} />
 
         {/* Notas */}
         <section className="p-4">

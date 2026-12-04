@@ -2,6 +2,7 @@ import { JUDGE_MARKER } from "@/server/ai/prompts";
 import { ASK_MARKER } from "@/server/agencia/centro-ask-prompt";
 import { BORRADOR_MARKER } from "@/server/agencia/borrador-negocio-prompt";
 import { SEGUIMIENTO_MARKER } from "@/server/agencia/seguimiento-prompt";
+import { LECTURA_MARKER } from "@/lib/lectura";
 import { CLIENT_SIM_MARKER } from "@/server/lab/client-sim";
 
 /**
@@ -101,6 +102,35 @@ export function aiMockCompletion(messages: InMessage[]): string {
   // «Llénalo por mí»: reparte las frases del TEXTO en los campos, sin inventar.
   if (system.includes(BORRADOR_MARKER)) {
     return JSON.stringify(borradorMock(lastUser));
+  }
+
+  // «Leyó tu chat»: la intención sale de lo que dijo el cliente, sin inventar.
+  if (system.includes(LECTURA_MARKER)) {
+    const cliente = lastUser
+      .split("\n")
+      .filter((l) => l.startsWith("Cliente:"))
+      .map((l) => l.slice("Cliente:".length).trim());
+    const todo = cliente.join(" ").toLowerCase();
+    const cita = (re: RegExp) => cliente.find((l) => re.test(l.toLowerCase())) ?? "";
+    if (/visitar|conocer la casa|ir a ver/.test(todo)) {
+      return JSON.stringify({
+        resumen: "Quiere visitar la casa.",
+        intencion: "quiere_visitar",
+        casa: "",
+        siguiente_paso: "Llamarlo para coordinar la visita",
+        dijo: cita(/visitar|conocer la casa|ir a ver/),
+      });
+    }
+    if (/precio|cu[aá]nto/.test(todo)) {
+      return JSON.stringify({
+        resumen: "Preguntó el precio.",
+        intencion: "pide_precio",
+        casa: "",
+        siguiente_paso: "Enviarle el precio y preguntarle cuándo puede visitar",
+        dijo: cita(/precio|cu[aá]nto/),
+      });
+    }
+    return JSON.stringify({ resumen: "", intencion: "sin_datos", casa: "", siguiente_paso: "", dijo: "" });
   }
 
   // Seguimiento: retoma si la última línea del cliente dejó algo abierto;
