@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { canAgentRespondNow } from "@/server/business-hours";
+import { SEGUIMIENTO_SIN_CLIENTE_MS } from "@/server/agencia/pausa-manual";
 
 /**
  * Fork — nadie se queda esperando cuando termina el horario del equipo.
@@ -24,7 +25,11 @@ import { canAgentRespondNow } from "@/server/business-hours";
  *    antes de su mensaje fue una respuesta humana de hace menos de
  *    `CONVERSACION_HUMANA`, el agente no se mete en esa charla (lo mismo que
  *    decide la pausa manual al vencer: contestar un «ok, gracias» horas
- *    después sería peor que callar).
+ *    después sería peor que callar). Un SEGUIMIENTO no cuenta como charla:
+ *    si esa respuesta humana no tenía un mensaje del cliente en las 24 h
+ *    anteriores, el equipo reabrió el chat (follow-up masivo, a mano) y
+ *    quien responde «sí, pásame la ficha» espera que alguien se la mande
+ *    (Santorini, 2026-12-03: ver pausa-manual).
  *
  * Cada mensaje se intenta una sola vez por proceso (`intentados`): si el
  * turno no llega a decidir (sin modelo configurado, cupo de prueba agotado),
@@ -53,6 +58,7 @@ export async function clientesEsperando(now: Date = new Date()): Promise<Esperan
   const desde = new Date(now.getTime() - MAX_ESPERA_MS).toISOString();
   const hasta = new Date(now.getTime() - MIN_ESPERA_MS).toISOString();
   const humana = `${CONVERSACION_HUMANA_MS / 1000} seconds`;
+  const seguimiento = `${SEGUIMIENTO_SIN_CLIENTE_MS / 1000} seconds`;
   // El SQL crudo devuelve las fechas como texto sin zona: se pide el instante
   // en milisegundos para no depender de la zona del proceso.
   const rows = (await getDb().execute(sql`
@@ -84,6 +90,14 @@ export async function clientesEsperando(now: Date = new Date()): Promise<Esperan
         ) prev
         WHERE prev.origin IN ('operator', 'manual')
           AND prev.created_at > c.last_inbound_at - ${humana}::interval
+          AND EXISTS (
+            SELECT 1 FROM message mi
+            WHERE mi.conversation_id = c.id
+              AND mi.organization_id = c.organization_id
+              AND mi.direction = 'in'
+              AND mi.created_at < prev.created_at
+              AND mi.created_at > prev.created_at - ${seguimiento}::interval
+          )
       )
     -- Primero quien escribió más reciente: es quien sigue mirando el teléfono.
     ORDER BY c.last_inbound_at DESC

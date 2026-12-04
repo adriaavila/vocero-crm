@@ -137,6 +137,34 @@ describeReal("clientes esperando — Postgres real", { timeout: 30_000 }, () => 
     }
   });
 
+  it("un seguimiento a mano no es charla: quien responde «pásame la ficha» sí se atiende", async () => {
+    // Santorini, 2026-12-03: el cliente llevaba días sin escribir, el equipo
+    // le mandó un follow-up a mano y él respondió; nadie le contestó.
+    const seguimiento = await conv([
+      { minutesAgo: 6 * 24 * 60, direction: "in" },
+      { minutesAgo: 6 * 24 * 60 - 1, direction: "out", origin: "ai" },
+      { minutesAgo: 45, direction: "out", origin: "manual" },
+      { minutesAgo: 40, direction: "in" },
+    ]);
+    // Primer contacto que abre el negocio (nunca escribió antes).
+    const abreElNegocio = await conv([
+      { minutesAgo: 45, direction: "out", origin: "manual" },
+      { minutesAgo: 40, direction: "in" },
+    ]);
+    // Charla viva: el cliente escribió, la persona le contestó, él siguió.
+    const charlaHumana = await conv([
+      { minutesAgo: 3 * 24 * 60, direction: "in" },
+      { minutesAgo: 60, direction: "in" },
+      { minutesAgo: 45, direction: "out", origin: "manual" },
+      { minutesAgo: 40, direction: "in" },
+    ]);
+
+    const ids = await esperandoIds();
+    expect(ids).toContain(seguimiento);
+    expect(ids).toContain(abreElNegocio);
+    expect(ids).not.toContain(charlaHumana);
+  });
+
   it("si el agente ya decidió (aunque fuera callar), no lo vuelve a intentar", async () => {
     const id = await conv([{ minutesAgo: 30, direction: "in" }]);
     expect(await esperandoIds()).toContain(id);
