@@ -129,7 +129,7 @@ describeReal("pausa manual que vence — Postgres real", { timeout: 30_000 }, ()
   });
 
   it("pausa solo si la IA estaba encendida, y después solo adelanta el reloj", async () => {
-    const { id } = await seedConversation(ORG);
+    const { id } = await seedConversation(ORG, { lastInboundAt: ago(4) });
     const t1 = ago(3);
     expect(await m.pausa.pausarPorRespuestaManual(id, t1)).toBe("paused");
     const c = await row(id);
@@ -145,6 +145,25 @@ describeReal("pausa manual que vence — Postgres real", { timeout: 30_000 }, ()
     // Un echo viejo entregado tarde no lo atrasa.
     expect(await m.pausa.pausarPorRespuestaManual(id, ago(5))).toBe("extended");
     expect((await row(id)).handoffAt?.getTime()).toBe(t2.getTime());
+  });
+
+  it("un seguimiento a mano (cliente sin escribir hace 24 h) no aparta a la IA", async () => {
+    // Santorini, 2026-12-03: follow-ups desde WhatsApp Web pausaban el chat y
+    // la respuesta del cliente («Porfavor») quedaba sin contestar.
+    const viejo = await seedConversation(ORG, { lastInboundAt: ago(6 * 24) });
+    expect(await m.pausa.pausarPorRespuestaManual(viejo.id, new Date())).toBe("none");
+    const c = await row(viejo.id);
+    expect(c.aiEnabled).toBe(true);
+    expect(c.handoffAt).toBeNull();
+
+    const nunca = await seedConversation(ORG);
+    expect(await m.pausa.pausarPorRespuestaManual(nunca.id, new Date())).toBe("none");
+    expect((await row(nunca.id)).aiEnabled).toBe(true);
+
+    // El cliente escribió hace 23 h: sí es una respuesta, se aparta.
+    const reciente = await seedConversation(ORG, { lastInboundAt: ago(23) });
+    expect(await m.pausa.pausarPorRespuestaManual(reciente.id, new Date())).toBe("paused");
+    expect((await row(reciente.id)).handoffReason).toBe("manual_reply");
   });
 
   it("un chat apagado a propósito no se marca; un traspaso del agente no se toca", async () => {

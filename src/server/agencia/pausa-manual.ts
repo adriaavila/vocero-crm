@@ -35,6 +35,13 @@ import {
  *   - Un chat que el dueño apagó a propósito (toggle, `ai_enabled=false` sin
  *     traspaso) no se marca al contestar: no había IA que apartar, y marcarlo
  *     haría que "venciera" y se encendiera sola contra su decisión.
+ *   - Un mensaje de SEGUIMIENTO no aparta a la IA: si el cliente no escribió
+ *     en las `SEGUIMIENTO_SIN_CLIENTE_MS` anteriores (24 h, la ventana de
+ *     WhatsApp), el dueño no está contestando una charla, la está reabriendo.
+ *     Leído en producción el 2026-12-03 (Santorini): 77 follow-ups mandados
+ *     a mano desde WhatsApp Web pausaron 77 chats, y los clientes que
+ *     respondieron «Porfavor» / «Páseme por favor» a la ficha ofrecida se
+ *     quedaron sin respuesta hasta que cerró su ventana.
  *
  * Se reanuda en dos sitios: al entrar un mensaje del cliente (vale para toda
  * instancia, también las dedicadas sin worker, donde Nea pide el contexto
@@ -49,6 +56,12 @@ export const DEFAULT_HANDOFF_RESUME_HOURS = 12;
  * contestando a las 18:00 ("mientras escribes, no interrumpe").
  */
 export const SHIFT_GRACE_MS = 60 * 60_000;
+/**
+ * Sin un mensaje del cliente en este lapso antes de la respuesta manual, esa
+ * respuesta es un seguimiento (el negocio reabre la charla) y no aparta a la
+ * IA. 24 h: la ventana de servicio de WhatsApp.
+ */
+export const SEGUIMIENTO_SIN_CLIENTE_MS = 24 * 3_600_000;
 
 type PausaConv = { handoffAt: Date | string | null; handoffReason: string | null };
 
@@ -104,14 +117,19 @@ export function pausaInfo(
 }
 
 /**
- * El dueño contestó a mano a las `at`: si la IA estaba encendida, se aparta
- * y anota cuándo; si ya estaba apartada por lo mismo, solo adelanta el reloj.
+ * El dueño contestó a mano a las `at`: si la IA estaba encendida y el
+ * cliente había escrito en las últimas 24 h, se aparta y anota cuándo; si ya
+ * estaba apartada por lo mismo, solo adelanta el reloj. Un seguimiento (el
+ * cliente llevaba más de 24 h sin escribir) no la aparta.
  */
 export async function pausarPorRespuestaManual(
   conversationId: string,
   at: Date
 ): Promise<"paused" | "extended" | "none"> {
   const db = getDb();
+  // Solo es «el dueño tomó la charla» si el cliente escribió hace poco; si
+  // no, es un seguimiento y la IA sigue atendiendo cuando el cliente responda.
+  const clienteDesde = new Date(at.getTime() - SEGUIMIENTO_SIN_CLIENTE_MS).toISOString();
   const paused = await db
     .update(schema.conversation)
     .set({ aiEnabled: false, handoffAt: at, handoffReason: "manual_reply", updatedAt: new Date() })
@@ -119,7 +137,8 @@ export async function pausarPorRespuestaManual(
       and(
         eq(schema.conversation.id, conversationId),
         isNull(schema.conversation.handoffAt),
-        eq(schema.conversation.aiEnabled, true)
+        eq(schema.conversation.aiEnabled, true),
+        sql`${schema.conversation.lastInboundAt} > ${clienteDesde}::timestamp`
       )
     )
     .returning({ id: schema.conversation.id });
