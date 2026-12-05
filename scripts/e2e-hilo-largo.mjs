@@ -94,6 +94,32 @@ await page.waitForTimeout(1500);
 ok("la respuesta queda al final", true);
 ok("lo ya cargado se queda", (await page.getByText(`linea 1 ${S}`, { exact: true }).count()) === 1);
 
+console.log("\n== Buscar un mensaje viejo (079): trae las páginas que falten ==");
+// Una pestaña: cada Bandeja abierta guarda su conexión en vivo (SSE).
+await page.close();
+const p2 = await ctx.newPage();
+await p2.goto(`${BASE}/inbox`, { waitUntil: "load" });
+const caja = p2.getByRole("textbox", { name: "Buscar conversación" });
+await caja.waitFor({ timeout: 30000 });
+// Con la lista pintada la página ya hidrató: el buscador escucha.
+await p2.locator("[data-lista-chats] > li").first().waitFor({ timeout: 30000 });
+await caja.fill(`linea 3 ${S}`);
+const tocable = p2.locator("[data-resultado-mensaje]", { hasText: `linea 3 ${S}` }).first();
+await tocable.waitFor({ timeout: 20000 }).catch(() => {});
+ok("el buscador encuentra la línea 3", (await tocable.count()) > 0);
+await tocable.click().catch(() => {});
+const viejo = p2.locator("[data-message-id]", { hasText: `linea 3 ${S}` });
+await viejo.first().waitFor({ timeout: 20000 }).catch(() => {});
+ok("abre el chat y trae la página donde está", (await viejo.count()) === 1);
+const enVista = await viejo
+  .first()
+  .evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight;
+  })
+  .catch(() => false);
+ok("y lo deja a la vista", enVista);
+
 await browser.close();
 console.log(failures ? `\n${failures} FALLO(S)` : "\nTODO VERDE");
 process.exit(failures ? 1 : 0);
