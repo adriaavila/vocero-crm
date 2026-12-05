@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast-provider";
 
-export function AccountClient() {
+export function AccountClient({ extra = null }: { extra?: React.ReactNode }) {
   const notify = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -42,6 +42,8 @@ export function AccountClient() {
             <Button disabled={saving || currentPassword.length < 8 || newPassword.length < 8 || confirmPassword.length < 8} onClick={() => void changePassword()}>{saving ? "Guardando…" : "Cambiar contraseña"}</Button>
           </CardContent>
         </Card>
+        {/* Upstream 077 — «Clientes esperando», de cada persona. */}
+        {extra && <div className="mt-4">{extra}</div>}
       </main>
     </div>
   );

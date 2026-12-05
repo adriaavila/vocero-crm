@@ -213,6 +213,18 @@ export function InboxClient({
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 
+  // Upstream 077 — El aviso «Esperando» abre una conversación por su id:
+  // /inbox?conversation=<id>. Cada enlace se atiende una vez, aunque ya haya
+  // otra abierta (el aviso puede llegar con la Bandeja en otro chat).
+  const conversationParam = searchParams.get("conversation");
+  const atendido = useRef<string | null>(null);
+  useEffect(() => {
+    if (!conversationParam || atendido.current === conversationParam) return;
+    if (!conversations?.some((c) => c.id === conversationParam)) return;
+    atendido.current = conversationParam;
+    if (selectedIdRef.current !== conversationParam) select(conversationParam);
+  }, [conversationParam, conversations, select]);
+
   useEvents({
     onMessageNew: ({ conversationId, message }) => {
       if (selectedIdRef.current === conversationId) {

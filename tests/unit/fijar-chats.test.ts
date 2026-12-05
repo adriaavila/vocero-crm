@@ -51,6 +51,8 @@ vi.mock("@/server/inbox/pins", async (original) => ({
   withPins: m.withPins,
 }));
 vi.mock("@/server/inbox/queries", () => ({ listConversations: m.list }));
+// 077 — La lista también trae quién espera; aquí no importa.
+vi.mock("@/server/agencia/estado", () => ({ esperasDelNegocio: async () => new Map() }));
 
 const ctx = { params: Promise.resolve({ id: "cv_1" }) };
 const req = new Request("http://x/api", { method: "POST" });
