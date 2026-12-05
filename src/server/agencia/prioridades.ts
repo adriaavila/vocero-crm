@@ -13,8 +13,9 @@ import { mediaLabel } from "@/components/inbox/helpers";
  * Candidatas (reales, no archivadas, con un entrante en los últimos 7 días):
  *  - la última palabra es del cliente y nadie contestó después (un saliente
  *    que falló no cuenta; si el agente decidió callar —`none`/`silent`—, tampoco
- *    se espera a nadie). Un traspaso al que el agente ya contestó («te paso con
- *    alguien») cuenta como contestado: es la regla del punto del logotipo.
+ *    se espera a nadie). Con un traspaso abierto, la despedida de la IA o de
+ *    Nea («te paso con alguien») NO cuenta como respuesta (upstream 077): ese
+ *    cliente espera a una persona aunque lo último haya salido del negocio.
  *
  * Es LA regla de «esperando»: `getSystemState` (punto, barra, icono) y el
  * encabezado de Inicio salen de aquí, así que nunca discrepan.
@@ -40,6 +41,11 @@ export type PriorityCard = {
   /** Lo último que dijo el cliente (≤ 90 caracteres). */
   preview: string | null;
   lastInboundAt: string;
+  /**
+   * Upstream 077 — Desde cuándo espera: el PRIMER mensaje del cliente que nadie
+   * contestó (escribir tres veces seguidas no reinicia la espera).
+   */
+  waitingSince: string;
   windowOpen: boolean;
   /** Milisegundos que le quedan a la ventana de 24 h (0 = cerrada). */
   remainingMs: number;
@@ -181,6 +187,8 @@ export type CandidateRow = {
   handoffAt: Date | null;
   handoffReason: string | null;
   lastInboundAt: Date;
+  /** Upstream 077 — el primer entrante sin respuesta; sin él vale `lastInboundAt`. */
+  waitingSince?: Date | null;
   pendingHandoff: boolean;
   hasAd: boolean;
   everReplied: boolean;
@@ -223,6 +231,7 @@ export function buildCards(rows: CandidateRow[], agentOn: boolean, now: Date | n
       reasonDetail: reason === "persona" ? (HANDOFF_DETAIL[r.handoffReason ?? "cliente"] ?? null) : null,
       preview: previewOf(r.turn),
       lastInboundAt: r.lastInboundAt.toISOString(),
+      waitingSince: (r.waitingSince ?? r.lastInboundAt).toISOString(),
       windowOpen,
       remainingMs,
       windowLabel: windowLabel(remainingMs),
@@ -285,9 +294,9 @@ const hasAd: SQL<boolean> = sql<boolean>`exists (
  * Esperando a una persona: lo último que dijo el cliente no tiene respuesta
  * posterior. Un saliente que falló no cuenta (el cliente no lo recibió), y si
  * lo último que decidió el agente después de eso fue «no responder» (`none` /
- * `silent`: el «gracias» que cierra una charla), tampoco se espera a nadie. Un
- * traspaso al que el agente ya contestó («te paso con alguien») cuenta como
- * contestado, igual que en el punto del logotipo. Esta es LA regla: el
+ * `silent`: el «gracias» que cierra una charla), tampoco se espera a nadie. Con
+ * un traspaso abierto, la despedida de la IA no cuenta como respuesta
+ * (`handoffCut`, upstream 077). Esta es LA regla: el
  * encabezado, el punto, la barra, el icono y la línea del día salen de aquí.
  * Ambas horas son de nuestro reloj (`created_at`), no la de WhatsApp.
  */
@@ -296,10 +305,25 @@ const lastInboundCreatedAt = sql`coalesce((
   where mi."organization_id" = ${cv.org} and mi."conversation_id" = ${cv.id} and mi."direction" = 'in'
 ), '-infinity'::timestamp)`;
 
+/*
+ * Upstream 077 — Con un traspaso abierto, lo que la IA (o Nea) escribió desde
+ * el mensaje del cliente que la hizo escalar («te paso con una persona») es
+ * su despedida, no una respuesta: sin esta excepción, el cliente que la IA
+ * acaba de pasar a una persona —justo el que se olvida— no contaba como
+ * esperando hasta volver a escribir. El corte es el último entrante anterior
+ * al traspaso (o el traspaso mismo).
+ */
+const handoffCut = sql`coalesce((
+  select max(mc."created_at") from "message" mc
+  where mc."organization_id" = ${cv.org} and mc."conversation_id" = ${cv.id}
+    and mc."direction" = 'in' and mc."created_at" <= ${cv.handoffAt}
+), ${cv.handoffAt})`;
+
 const lastOutboundAtRaw = sql`(
   select max(mo."created_at") from "message" mo
   where mo."organization_id" = ${cv.org} and mo."conversation_id" = ${cv.id}
     and mo."direction" = 'out' and mo."status" <> 'failed'
+    and (mo."ai_generated" = false or ${cv.handoffAt} is null or mo."created_at" < ${handoffCut})
 )`;
 
 /*
@@ -320,6 +344,14 @@ const unanswered: SQL<boolean> = sql<boolean>`(
 )`;
 
 const lastOutboundAt = sql<Date | null>`${lastOutboundAtRaw}`.mapWith(schema.message.createdAt);
+
+/** Upstream 077 — El primer entrante después de la última respuesta. */
+const waitingSince = sql<Date | null>`(
+  select min(mw."created_at") from "message" mw
+  where mw."organization_id" = ${cv.org} and mw."conversation_id" = ${cv.id}
+    and mw."direction" = 'in'
+    and mw."created_at" > coalesce(${lastOutboundAtRaw}, '-infinity'::timestamp)
+)`.mapWith(schema.message.createdAt);
 
 /**
  * `agentOn`: el agente de este negocio está encendido (el que ya calcula
@@ -348,6 +380,7 @@ export async function getPrioridades(
       hasAd,
       everReplied,
       lastOutboundAt,
+      waitingSince,
     })
     .from(c)
     .innerJoin(ct, and(eq(ct.id, c.contactId), eq(ct.organizationId, c.organizationId)))
@@ -397,8 +430,8 @@ export async function getPrioridades(
   const rows: CandidateRow[] = candidates.map((r) => {
     const lastOut = r.lastOutboundAt?.getTime() ?? -Infinity;
     const all = turns.get(r.conversationId) ?? [];
-    // «El turno»: lo que dijo desde la última respuesta. Si no hay (un
-    // traspaso al que el agente ya contestó), vale el último entrante.
+    // «El turno»: lo que dijo desde la última respuesta. Si no hay, vale el
+    // último entrante.
     const sinceReply = all.filter((t) => t.at > lastOut);
     return {
       conversationId: r.conversationId,
@@ -408,6 +441,7 @@ export async function getPrioridades(
       handoffAt: r.handoffAt,
       handoffReason: r.handoffReason,
       lastInboundAt: r.lastInboundAt as Date,
+      waitingSince: r.waitingSince,
       pendingHandoff: r.pendingHandoff,
       hasAd: r.hasAd,
       everReplied: r.everReplied,

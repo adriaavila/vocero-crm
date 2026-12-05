@@ -253,6 +253,13 @@
       "when": 1796305413760,
       "tag": "9023_panoramic_jack_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 9024,
+      "version": "7",
+      "when": 1796428814375,
+      "tag": "0028_fijar_chats",
+      "breakpoints": true
     }
   ]
 }

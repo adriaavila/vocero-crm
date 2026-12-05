@@ -1,5 +1,6 @@
 /** DTOs que viajan por la API interna (lado cliente). */
 
+import type { EsperaDto } from "@/lib/esperando";
 import type { Channel } from "@/lib/channels";
 
 export type ConversationDto = {
@@ -32,6 +33,15 @@ export type ConversationDto = {
     /** `post` si fue una publicación y no un anuncio. */
     sourceType: string | null;
   } | null;
+  /** 070: cuándo lo fijó el usuario de la sesión; null o ausente = no fijado. */
+  pinnedAt?: string | null;
+  /**
+   * Upstream 077 — Si espera a una persona: desde cuándo y hasta cuándo se le
+   * puede contestar con texto libre. null o ausente = no espera a nadie. Lo
+   * pone la lista (`/api/conversations`); la pestaña, el cintillo y el aviso
+   * lo leen con `lib/esperando.ts`.
+   */
+  espera?: EsperaDto | null;
 };
 
 /** 018 — De qué anuncio llegó un contacto, como lo ve la bandeja. */

@@ -243,7 +243,10 @@ export function MessageThread({
   hasMore = false,
   loadingOlder = false,
   onLoadOlder,
+  irA = null,
 }: {
+  /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
+  irA?: { messageId: string; nonce: number } | null;
   messages: MessageDto[];
   /** Quedan mensajes más viejos que los cargados (el hilo baja por páginas). */
   hasMore?: boolean;
@@ -266,11 +269,50 @@ export function MessageThread({
     const last = messages[messages.length - 1]?.id;
     if (prev.last === last && prev.first !== first && prev.first !== undefined) {
       el.scrollTop += el.scrollHeight - prev.height;
-    } else if (prev.last !== last) {
+    } else if (prev.last !== last && !(irA && saltoHecho.current !== irA.nonce)) {
+      // Con un salto pendiente (079) no se baja al fondo: lo centra el efecto de abajo.
       el.scrollTop = el.scrollHeight;
     }
     prevRef.current = { first, last, height: el.scrollHeight };
-  }, [messages]);
+  }, [messages, irA]);
+
+  // 079 — Saltar al mensaje que eligió el buscador. El hilo baja por páginas:
+  // si el mensaje es viejo, se piden páginas anteriores (hasta 10) hasta
+  // tenerlo; luego se centra y se resalta un momento.
+  const [resaltado, setResaltado] = useState<string | null>(null);
+  const saltoHecho = useRef<number | null>(null);
+  const resaltadoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
+    },
+    []
+  );
+  const paginasPedidas = useRef<{ nonce: number; n: number }>({ nonce: 0, n: 0 });
+  useEffect(() => {
+    if (!irA || saltoHecho.current === irA.nonce) return;
+    const el = scrollRef.current;
+    if (!messages.some((m) => m.id === irA.messageId)) {
+      if (paginasPedidas.current.nonce !== irA.nonce) paginasPedidas.current = { nonce: irA.nonce, n: 0 };
+      if (hasMore && !loadingOlder && onLoadOlder && paginasPedidas.current.n < 10) {
+        paginasPedidas.current.n += 1;
+        onLoadOlder();
+      }
+      return;
+    }
+    saltoHecho.current = irA.nonce;
+    const destino = el?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(irA.messageId)}"]`);
+    if (el && destino) {
+      el.scrollTop +=
+        destino.getBoundingClientRect().top -
+        el.getBoundingClientRect().top -
+        el.clientHeight / 2 +
+        destino.offsetHeight / 2;
+    }
+    setResaltado(irA.messageId);
+    if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
+    resaltadoTimer.current = setTimeout(() => setResaltado(null), 2500);
+  }, [irA, messages, hasMore, loadingOlder, onLoadOlder]);
 
   return (
     <div
@@ -300,7 +342,7 @@ export function MessageThread({
         const out = m.direction === "out";
 
         return (
-          <div key={m.id}>
+          <div key={m.id} data-message-id={m.id}>
             {newDay && (
               <div className="my-3 flex justify-center">
                 <span className="kicker rounded-full border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm">
@@ -325,8 +367,11 @@ export function MessageThread({
                   out
                     ? "border-bubble-out-border bg-bubble-out text-bubble-out-text"
                     : "border-bubble-in-border bg-bubble-in",
-                  !grouped && (out ? "rounded-tr-[5px]" : "rounded-tl-[5px]")
+                  !grouped && (out ? "rounded-tr-[5px]" : "rounded-tl-[5px]"),
+                  // 079 — El mensaje que eligió el buscador, un momento.
+                  resaltado === m.id && "ring-2 ring-ring ring-offset-2 ring-offset-background"
                 )}
+                data-resaltado={resaltado === m.id ? "" : undefined}
               >
                 {m.media ? (
                   <span className="block">
