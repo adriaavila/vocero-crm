@@ -12,6 +12,8 @@ import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatTime, previewText } from "./helpers";
+import { fijadosPrimero } from "@/lib/fijados";
+import { PinMark, PinRowButton } from "./pin-toggle";
 
 /* Puntos de etapa con la paleta de la landing: azul (el de la marca), ámbar, verde WhatsApp. */
 const STAGE_DOT: Record<string, string> = {
@@ -67,6 +69,7 @@ export function ConversationList({
   selectedId,
   onSelect,
   onSeeded,
+  onTogglePin,
 }: {
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
@@ -74,6 +77,8 @@ export function ConversationList({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onSeeded: () => void;
+  /** 070 — Fijar o desfijar el chat (de cada usuario). */
+  onTogglePin?: (conversation: ConversationDto) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "unread" | "anuncios">("all");
@@ -115,12 +120,14 @@ export function ConversationList({
   const unreadCount = inInbox.filter((c) => c.unreadCount > 0).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
-  const visible =
+  // 070 — Los fijados del usuario arriba, en cualquier pestaña y filtro.
+  const visible = fijadosPrimero(
     filter === "unread"
       ? inInbox.filter((c) => c.unreadCount > 0)
       : filter === "anuncios"
         ? deAnuncios
-        : inInbox;
+        : inInbox
+  );
   // Sin ninguna conversación de anuncio el filtro no aparece: a quien no
   // anuncia no se le pinta un botón que siempre dice 0. Si está elegido, se
   // queda, para poder salir de él aunque el contador baje a cero.
@@ -272,7 +279,7 @@ export function ConversationList({
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
               return (
-                <li key={c.id} className="relative border-b border-border">
+                <li key={c.id} className="group relative border-b border-border">
                   {active && (
                     <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
                   )}
@@ -304,10 +311,11 @@ export function ConversationList({
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 font-mono text-[10.5px] tracking-[0.02em]",
+                            "flex shrink-0 items-center gap-1 font-mono text-[10.5px] tracking-[0.02em]",
                             unread ? "font-semibold text-brand" : "text-text-3"
                           )}
                         >
+                          <PinMark pinned={Boolean(c.pinnedAt)} />
                           {formatTime(c.lastMessageAt)}
                         </span>
                       </span>
@@ -368,6 +376,9 @@ export function ConversationList({
                       </span>
                     </span>
                   </button>
+                  {onTogglePin && (
+                    <PinRowButton pinned={Boolean(c.pinnedAt)} onToggle={() => onTogglePin(c)} />
+                  )}
                 </li>
               );
             })}

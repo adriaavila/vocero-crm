@@ -52,6 +52,8 @@ const prefixes = {
   metaSolicitud: "msol",
   // Fork — imágenes y documentos que el agente puede mandar (`agent_material`).
   agentMaterial: "amat",
+  // Upstream 070 — chats fijados
+  conversationPin: "pin",
 } as const;
 
 export type IdKind = keyof typeof prefixes;
