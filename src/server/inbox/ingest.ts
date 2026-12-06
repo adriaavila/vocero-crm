@@ -28,6 +28,7 @@ import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { maybeRunAgentTurn } from "@/server/ai/trigger";
 import { pausarPorRespuestaManual, reanudarSiVencio } from "@/server/agencia/pausa-manual";
 import { iaInicialPara } from "@/server/agencia/ia-inicial";
+import { transcribirAudioEntrante } from "@/server/agencia/transcribir-al-llegar";
 
 /** Tipos de contenido soportados; el resto se ignora sin error. */
 const SUPPORTED_TYPES = new Set([
@@ -547,6 +548,11 @@ export async function ingestInboundMessage(input: {
   const asset = input.media
     ? await attachMediaAsset(organizationId, message.id, input.media)
     : null;
+  if (asset?.kind === "audio") {
+    // Toda nota de voz del cliente queda transcrita en la bandeja, la atienda
+    // el agente o una persona. En segundo plano: la ingesta no espera.
+    void transcribirAudioEntrante(organizationId, message.id).catch(() => {});
+  }
 
   await db
     .update(schema.conversation)
