@@ -231,7 +231,7 @@ export async function historialParaAgente(input: {
 }
 
 /** Primera escritura gana (Nea puede haberla escrito a la vez). */
-async function guardarTranscripcion(
+export async function guardarTranscripcion(
   organizationId: string,
   conversationId: string,
   m: Mensaje,
