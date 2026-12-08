@@ -387,6 +387,7 @@ export function InboxClient({
           channels={channels}
           saasMode={saasMode}
           whatsappConnected={whatsappConnected}
+          owner={owner}
           selectedId={selectedId}
           onSelect={select}
           onSeeded={() => void refetchConversations()}

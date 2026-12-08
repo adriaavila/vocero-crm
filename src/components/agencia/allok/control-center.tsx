@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { stateLabelFor } from "@/lib/estado";
 import { homeStatus } from "@/lib/centro";
 import type { StageCount } from "@/lib/embudo";
-import { planHeadline, type PlanState } from "@/lib/plan-estado";
+import { planActionLabel, planHeadline, type PlanState } from "@/lib/plan-estado";
 import { CheckoutReturn } from "@/components/agencia/checkout-return";
 import { SetupProgressNav } from "@/components/agencia/setup-progress";
 import { deriveSetupProgress, SETUP_STEP_CTA } from "@/lib/setup-steps";
@@ -215,22 +215,24 @@ export function ControlCenter({
 }
 
 /**
- * La prueba gratis y el plan por cancelarse, en una línea: cuánto queda y la
- * única acción. Lo que ya frena al agente (prueba vencida, tope, cobro fallido)
- * no sale acá: lo dice el estado de arriba, con su botón.
+ * La prueba gratis, el plan por cancelarse y la gracia de un cobro fallido, en
+ * una línea: cuánto queda y la única acción. Lo que ya frena al agente (prueba
+ * vencida, tope, cobro fallido sin gracia) no sale acá: lo dice el estado de
+ * arriba, con su botón.
  */
-function PlanStrip({ plan, timezone, owner }: { plan: PlanState; timezone: string; owner: boolean }) {
+export function PlanStrip({ plan, timezone, owner }: { plan: PlanState; timezone: string; owner: boolean }) {
   const trial = plan.kind === "trial" || plan.kind === "trial_ending";
-  if (!trial && plan.kind !== "cancelling") return null;
-  const ending = plan.kind === "trial_ending";
+  const grace = plan.kind === "payment_failed" && plan.agentAllowed;
+  if (!trial && !grace && plan.kind !== "cancelling") return null;
+  const warning = plan.kind === "trial_ending" ? "Termina pronto" : grace ? "Pago pendiente" : null;
   const pct = plan.replies ? Math.round((plan.replies.used / plan.replies.cap) * 100) : 0;
   return (
     <section aria-label="Tu plan" className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--surface-radius,16px)] border bg-background px-4 py-3 md:px-5">
       <div className="min-w-0">
-        {ending && (
+        {warning && (
           <p className="mb-1 flex items-center gap-2.5 text-[15px] font-semibold">
             <StateDot state="atencion" size={9} decorative />
-            Termina pronto
+            {warning}
           </p>
         )}
         <p className="text-[15px] leading-relaxed text-text-2" suppressHydrationWarning>
@@ -259,7 +261,7 @@ function PlanStrip({ plan, timezone, owner }: { plan: PlanState; timezone: strin
           href="/settings/billing"
           className="inline-flex min-h-11 items-center gap-2 rounded-[var(--btn-radius,10px)] border border-border-strong px-4 text-sm font-semibold transition-[border-color,transform] hover:border-foreground active:scale-[0.97]"
         >
-          {plan.kind === "cancelling" ? "Gestionar plan" : "Elegir plan"}
+          {planActionLabel(plan)}
           <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
         </Link>
       )}

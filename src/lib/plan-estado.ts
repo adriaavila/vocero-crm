@@ -23,12 +23,16 @@ export const TRIAL_ENDING_REPLIES = Math.floor(TRIAL_AI_REPLIES * 0.8);
 /** Días que el agente sigue contestando tras el primer cobro fallido. */
 export const PAST_DUE_GRACE_DAYS = 7;
 
-/** Fin de la gracia de un past_due (null si no está en past_due). Filas viejas: parte de updatedAt. */
+/**
+ * Fin de la gracia de un past_due (null si no está en past_due). Sin
+ * `pastDueSince` no hay gracia: `updatedAt` cambia con cada escritura y la
+ * correría sin fin.
+ */
 export function pastDueGraceEndsAt(
-  billing: { status?: unknown; pastDueSince?: unknown; updatedAt?: unknown } | null | undefined,
+  billing: { status?: unknown; pastDueSince?: unknown } | null | undefined,
 ): Date | null {
   if (billing?.status !== "past_due") return null;
-  const start = Date.parse(String(billing.pastDueSince ?? billing.updatedAt ?? ""));
+  const start = Date.parse(String(billing.pastDueSince ?? ""));
   return Number.isFinite(start) ? new Date(start + PAST_DUE_GRACE_DAYS * 86_400_000) : null;
 }
 
@@ -38,6 +42,14 @@ export function inPastDueGrace(
 ): boolean {
   const ends = pastDueGraceEndsAt(billing);
   return !!ends && now.getTime() < ends.getTime();
+}
+
+/**
+ * ¿El plan rige? Pagado, en prueba o en la gracia de un cobro fallido: la
+ * gracia conserva el plan entero, no solo al agente.
+ */
+export function planInForce(billing: Parameters<typeof pastDueGraceEndsAt>[0], now = new Date()): boolean {
+  return billing?.status === "active" || billing?.status === "trialing" || inPastDueGrace(billing, now);
 }
 
 export type PlanKind =
@@ -78,7 +90,7 @@ export type PlanState = {
 type BillingInput = Pick<
   SaaSBillingState,
   "plan" | "status" | "source" | "subscriptionId" | "customerId" | "currentPeriodEnd" | "cancelAtPeriodEnd"
-> & { pastDueSince?: string | null; updatedAt?: string | null };
+> & { pastDueSince?: string | null };
 
 export const AGENT_ALLOWED: Record<PlanKind, boolean> = {
   trial: true,

@@ -307,7 +307,7 @@
   :root[data-saas="true"]:not([data-brand="rei"]) {
     --signal: #315cff;
     --ink-60: #586168; /* steel-deep: el texto de apoyo, 6,1:1 sobre blanco */
-    --text-3: #697278; /* steel: 4,6:1 sobre Cloud */
+    --text-3: #646c72; /* steel, un punto más hondo: 4,5:1 aun sobre ground-3 */
     --ground-2: #eff1f2;
     --ground-3: #e9edef; /* el ground-2 de allok.fun */
     --ground-4: #dde2e5;
@@ -323,7 +323,9 @@
     --surface-radius: 0px;
     --control-radius: 4px;
     --surface-shadow: 0 0 #0000;
-    --shadow-sm: none;
+    /* Sombra nula y no `none`: Tailwind la compone con el anillo de foco en una
+       lista, y un `none` adentro anula la lista entera (y el foco con ella). */
+    --shadow-sm: 0 0 #0000;
   }
 
   :root[data-theme="dark"][data-saas="true"] {

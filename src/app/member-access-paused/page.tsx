@@ -6,7 +6,7 @@ import { ArrowRight, LockKeyhole } from "lucide-react";
 export default function MemberAccessPausedPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-subtle px-5 py-10">
-      <section className="w-full max-w-md rounded-lg border bg-background p-7 text-center shadow-md sm:p-9">
+      <section className="w-full max-w-md rounded-[var(--surface-radius,1rem)] border bg-background p-7 text-center shadow-md sm:p-9">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-brand-text">
           <LockKeyhole className="h-5 w-5" aria-hidden="true" />
         </span>

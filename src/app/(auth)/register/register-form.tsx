@@ -264,7 +264,7 @@ export default function RegisterForm({
           {created.mensaje && (
             <div className="space-y-2">
               <p className="kicker">Mensaje para el dueño</p>
-              <p className="whitespace-pre-line rounded-md border bg-subtle p-3 text-sm text-text-2">{created.mensaje}</p>
+              <p className="whitespace-pre-line rounded-[var(--control-radius,var(--radius-lg))] border bg-subtle p-3 text-sm text-text-2">{created.mensaje}</p>
               <Button
                 type="button"
                 className="min-h-11 w-full"
@@ -307,7 +307,7 @@ export default function RegisterForm({
         {selfServe ? (
           <fieldset className="mb-4 space-y-2">
             <legend className="sr-only">Cómo quieres empezar</legend>
-            <label className={`flex min-h-11 cursor-pointer gap-3 rounded-md border px-3 py-2.5 text-sm ${payNow ? "border-border" : "border-brand-soft bg-brand-tint"}`}>
+            <label className={`flex min-h-11 cursor-pointer gap-3 rounded-[var(--control-radius,var(--radius-lg))] border px-3 py-2.5 text-sm ${payNow ? "border-border" : "border-brand-soft bg-brand-tint"}`}>
               <input type="radio" name="inicio" aria-label="Probar 7 días gratis" className="mt-1 accent-[var(--accent)]" checked={!payNow} onChange={() => setPayNow(false)} />
               <span>
                 <span className="block font-semibold">Probar 7 días gratis</span>
@@ -315,7 +315,7 @@ export default function RegisterForm({
               </span>
             </label>
             {payPlans.length > 0 && (
-              <label className={`flex min-h-11 cursor-pointer gap-3 rounded-md border px-3 py-2.5 text-sm ${payNow ? "border-brand-soft bg-brand-tint" : "border-border"}`}>
+              <label className={`flex min-h-11 cursor-pointer gap-3 rounded-[var(--control-radius,var(--radius-lg))] border px-3 py-2.5 text-sm ${payNow ? "border-brand-soft bg-brand-tint" : "border-border"}`}>
                 <input type="radio" name="inicio" aria-label="Elegir mi plan ahora" className="mt-1 accent-[var(--accent)]" checked={payNow} onChange={() => setPayNow(true)} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Elegir mi plan ahora</span>
@@ -342,7 +342,7 @@ export default function RegisterForm({
             )}
           </fieldset>
         ) : adminMode ? null : (
-          <div className="mb-4 flex items-center justify-between rounded-md border border-brand-soft bg-brand-tint px-3 py-2.5 text-sm"><span><span className="block text-xs text-text-3">Plan seleccionado</span><span className="font-semibold">{brand.Name} {PLAN_CATALOG[plan].name}</span></span><Link href={brand.pricingHref} className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-text hover:underline">Cambiar</Link></div>
+          <div className="mb-4 flex items-center justify-between rounded-[var(--control-radius,var(--radius-lg))] border border-brand-soft bg-brand-tint px-3 py-2.5 text-sm"><span><span className="block text-xs text-text-3">Plan seleccionado</span><span className="font-semibold">{brand.Name} {PLAN_CATALOG[plan].name}</span></span><Link href={brand.pricingHref} className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-text hover:underline">Cambiar</Link></div>
         )}
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -431,7 +431,7 @@ export default function RegisterForm({
             </div>
           )}
           {adminMode && adminPlan && (
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-brand-soft bg-brand-tint px-3 py-2.5 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--control-radius,var(--radius-lg))] border border-brand-soft bg-brand-tint px-3 py-2.5 text-sm">
               <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={activarPlan} onChange={(e) => setActivarPlan(e.target.checked)} />
               <span>
                 <span className="block font-semibold">Activar el plan {brand.Name} {PLAN_CATALOG[adminPlan].name} ahora</span>
@@ -457,7 +457,8 @@ export default function RegisterForm({
               ? adminMode ? "Creando el negocio…" : "Creando tu espacio…"
               : <>{adminMode ? "Crear negocio" : selfServe && payNow ? "Continuar al pago" : "Continuar"} <ArrowRight className="ml-2 h-4 w-4" /></>}
           </Button>
-          {!adminMode && (
+          {/* Solo el alta de autoservicio contrata el servicio: una instancia propia no acepta los términos de allok. */}
+          {selfServe && (
             <p className="text-center text-xs text-text-3">
               Al continuar aceptas los{" "}
               <a href={`${legalBase}/terminos`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Términos</a>
@@ -472,7 +473,7 @@ export default function RegisterForm({
                 : "7 días gratis del plan Completo. Después eliges tu plan."}
             </p>
           )}
-          {!adminMode && <div className="rounded-md border bg-subtle p-3">
+          {!adminMode && <div className="rounded-[var(--control-radius,var(--radius-lg))] border bg-subtle p-3">
             <p className="kicker">Lo que sigue</p>
             <ol className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-text-2">
               {SETUP_STEP_ORDER.map((key) => (

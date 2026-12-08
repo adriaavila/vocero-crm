@@ -79,6 +79,17 @@ describe("POST /api/saas/billing/checkout with a Stripe customer that already su
     expect(stripe.customers.update).toHaveBeenCalledWith("cus_1", { email: "dueno@taller.test" });
   });
 
+  it("creates a new customer when the stored one was deleted in Stripe", async () => {
+    stripe.subscriptions.list.mockResolvedValue({ data: [] });
+    stripe.customers.retrieve.mockResolvedValue({ id: "cus_1", deleted: true });
+    stripe.customers.create.mockReset().mockResolvedValue({ id: "cus_new" });
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(stripe.customers.update).not.toHaveBeenCalled();
+    expect(stripe.customers.create).toHaveBeenCalledOnce();
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[0]).toMatchObject({ customer: "cus_new" });
+  });
+
   it("does not ask Stripe for subscriptions when the org has no customer yet", async () => {
     billingRow.customerId = null;
     stripe.customers.create.mockResolvedValue({ id: "cus_new" });

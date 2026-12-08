@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inPastDueGrace, pastDueGraceEndsAt } from "../../src/lib/plan-estado";
+import { inPastDueGrace, pastDueGraceEndsAt, planInForce } from "../../src/lib/plan-estado";
 import { automationAccessFromMetadata, hasPaidSaaSPlanFromMetadata } from "../../src/server/agencia/entitlements";
 
 describe("Allok automation entitlements", () => {
@@ -61,8 +61,21 @@ describe("Allok automation entitlements", () => {
       expect(inPastDueGrace({ status: "past_due", pastDueSince: since }, at("2026-12-08T10:00:00.000Z"))).toBe(false);
       expect(pastDueGraceEndsAt({ status: "past_due", pastDueSince: since })?.toISOString()).toBe("2026-12-08T10:00:00.000Z");
     });
-    it("filas viejas sin pastDueSince parten de updatedAt", () => {
-      expect(pastDueGraceEndsAt({ status: "past_due", updatedAt: since })?.toISOString()).toBe("2026-12-08T10:00:00.000Z");
+    it("sin pastDueSince no hay gracia (updatedAt la correría con cada escritura)", () => {
+      const legacy = { status: "past_due", updatedAt: new Date().toISOString() };
+      expect(pastDueGraceEndsAt(legacy)).toBeNull();
+      expect(automationAccessFromMetadata(meta(legacy), true).allowed).toBe(false);
+    });
+    it("la gracia conserva el plan entero: Completo sigue incluido", () => {
+      const fresh = new Date(Date.now() - 86_400_000).toISOString();
+      const old = new Date(Date.now() - 8 * 86_400_000).toISOString();
+      expect(hasPaidSaaSPlanFromMetadata(meta({ plan: "pro", status: "past_due", pastDueSince: fresh }), "pro", true)).toBe(true);
+      expect(hasPaidSaaSPlanFromMetadata(meta({ plan: "pro", status: "past_due", pastDueSince: old }), "pro", true)).toBe(false);
+      expect(hasPaidSaaSPlanFromMetadata(meta({ plan: "pro", status: "unpaid", pastDueSince: fresh }), "pro", true)).toBe(false);
+      expect(planInForce({ status: "trialing" })).toBe(true);
+      expect(planInForce({ status: "past_due", pastDueSince: since }, at("2026-12-07T00:00:00.000Z"))).toBe(true);
+      expect(planInForce({ status: "past_due", pastDueSince: since }, at("2026-12-09T00:00:00.000Z"))).toBe(false);
+      expect(planInForce(null)).toBe(false);
     });
     it("unpaid, canceled e incomplete siguen bloqueados", () => {
       for (const status of ["unpaid", "canceled", "incomplete"]) {

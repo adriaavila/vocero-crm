@@ -90,16 +90,3 @@ export function AllokWordmark({ width = 96, className }: { width?: number; class
     </svg>
   );
 }
-
-/**
- * El símbolo solo: el lazo abierto abajo a la derecha (radio 24, trazo 12 en
- * una rejilla de 80) y el punto que lo cierra, en Electric Blue. 20 px mínimo.
- */
-export function AllokMark({ size = 20, className }: { size?: number; className?: string }) {
-  return (
-    <svg viewBox="0 0 80 80" width={size} height={size} aria-hidden="true" className={cn("block shrink-0", className)}>
-      <path d="M63.909 42.092A24 24 0 1 0 42.092 63.909" fill="none" stroke="currentColor" strokeWidth="12" strokeLinecap="round" />
-      <circle cx="56.971" cy="56.971" r="6" fill="var(--signal, #315cff)" />
-    </svg>
-  );
-}

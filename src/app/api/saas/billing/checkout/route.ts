@@ -63,17 +63,20 @@ export const POST = withOwner<[Request]>(async (session, request: Request) => {
 
   // El recibo y las facturas de Stripe salen a este correo.
   const email = (await getUserEmail(session.userId)) ?? undefined;
-  if (current.customerId && email) {
+  // Un cliente borrado en Stripe ya no abre checkout: se le crea uno nuevo.
+  let customer: string | null = null;
+  if (current.customerId) {
     const existing = await stripe.customers.retrieve(current.customerId);
-    if (!existing.deleted && !existing.email) await stripe.customers.update(current.customerId, { email });
+    if (!existing.deleted) {
+      customer = existing.id;
+      if (email && !existing.email) await stripe.customers.update(existing.id, { email });
+    }
   }
-  const customer = current.customerId
-    ? current.customerId
-    : (await stripe.customers.create({
-        email,
-        name: organization.name,
-        metadata: { organizationId: session.organizationId },
-      })).id;
+  customer ??= (await stripe.customers.create({
+    email,
+    name: organization.name,
+    metadata: { organizationId: session.organizationId },
+  })).id;
 
   const origin = appOrigin(request);
   const dashboardOrigin = organization.slug ? tenantOrigin(organization.slug, request) : origin;

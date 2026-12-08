@@ -28,10 +28,13 @@ function EmptyState({
   onSeeded,
   saasMode,
   whatsappConnected,
+  owner,
 }: {
   onSeeded: () => void;
   saasMode: boolean;
   whatsappConnected: boolean;
+  /** Conectar WhatsApp y Probar son del propietario: a un miembro no se le ofrecen. */
+  owner: boolean;
 }) {
   const [seeding, setSeeding] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -53,16 +56,16 @@ function EmptyState({
           Sin conversaciones todavía
         </p>
         <p className="text-xs text-text-3">
-          {whatsappConnected
+          {whatsappConnected || !owner
             ? "Cuando un cliente te escriba por WhatsApp, su conversación aparecerá aquí."
             : "Conecta tu WhatsApp para que lleguen aquí las conversaciones de tus clientes."}
         </p>
-        <Link
+        {owner && <Link
           href={whatsappConnected ? "/lab" : "/settings/whatsapp"}
           className="inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-2"
         >
           {whatsappConnected ? "Probar tu agente" : "Conectar WhatsApp"}
-        </Link>
+        </Link>}
       </div>
     );
   }
@@ -99,9 +102,11 @@ export function ConversationList({
   onSeeded,
   saasMode = false,
   whatsappConnected = true,
+  owner = false,
 }: {
   saasMode?: boolean;
   whatsappConnected?: boolean;
+  owner?: boolean;
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
@@ -295,7 +300,7 @@ export function ConversationList({
         {loading ? (
           <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
-          <EmptyState onSeeded={onSeeded} saasMode={saasMode} whatsappConnected={whatsappConnected} />
+          <EmptyState onSeeded={onSeeded} saasMode={saasMode} whatsappConnected={whatsappConnected} owner={owner} />
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             Sin resultados para este filtro.
