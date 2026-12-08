@@ -185,7 +185,7 @@ export function ConversationList({
     <div className="flex h-full flex-col">
       <header className="border-b px-4 pb-3 pt-4">
         <div className="mb-3 flex items-center gap-2">
-          <h2 className="page-title text-[17px] font-bold tracking-tight">Bandeja</h2>
+          <h2 className="page-title text-[17px] font-bold tracking-tight">{saasMode ? "Conversaciones" : "Bandeja"}</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
@@ -355,14 +355,14 @@ export function ConversationList({
                           {previewText(c.preview)}
                         </span>
                         {unread && (
-                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
+                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[var(--chip-radius)] bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
                             {c.unreadCount}
                           </span>
                         )}
                       </span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {c.stageName && (
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border-strong bg-background px-2 py-0.5 text-[11px] font-medium text-text-2">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border border-border-strong bg-background px-2 py-0.5 text-[11px] font-medium text-text-2">
                             <span
                               className="h-[7px] w-[7px] rounded-full"
                               style={{
@@ -375,21 +375,21 @@ export function ConversationList({
                         {c.handoffReason === "manual_reply" && (
                           <span
                             data-state="pausado"
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--st-soft,var(--border-strong))] bg-[var(--st-soft,var(--bg))] px-2 py-0.5 text-[11px] font-medium text-[var(--st-ink,var(--text-2))]"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border border-[var(--st-soft,var(--border-strong))] bg-[var(--st-soft,var(--bg))] px-2 py-0.5 text-[11px] font-medium text-[var(--st-ink,var(--text-2))]"
                           >
                             <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[var(--st,var(--text-3))]" />
                             La atiendes tú
                           </span>
                         )}
                         {c.handoffAt && c.handoffReason !== "manual_reply" && (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
                             <UserRound className="h-3 w-3" strokeWidth={1.7} />
                             Atención humana
                           </span>
                         )}
                         {c.anuncio && (
                           <span
-                            className="inline-flex min-w-0 items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
+                            className="inline-flex min-w-0 items-center gap-1 rounded-[var(--chip-radius)] border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
                             title={titularDeOrigen(c.anuncio.headline, c.anuncio.sourceType)}
                           >
                             <Megaphone className="h-3 w-3 shrink-0" strokeWidth={1.7} />

@@ -15,6 +15,7 @@ import { resolveOrganizationIdForHost } from "@/server/auth/on-signup";
 import { getOrganizationBilling } from "@/server/saas/billing";
 // Capa de agencia: el estado de la operación (el punto de all ● k).
 import { getSystemState } from "@/server/agencia/estado";
+import { appHelpUrl } from "@/components/agencia/allok/setup-contact";
 
 export default async function AppLayout({
   children,
@@ -70,6 +71,7 @@ export default async function AppLayout({
       systemState={systemState}
       allokBrand={allokBrand}
       productLabel={brand().name}
+      helpHref={saasMode && allokBrand ? appHelpUrl() : null}
     >
       <ToastProvider>{children}</ToastProvider>
     </AppShell>

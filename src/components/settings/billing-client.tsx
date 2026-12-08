@@ -41,7 +41,6 @@ export function BillingClient({
   notice = null,
   soldPlans,
   brandName,
-  trial = true,
   portalReturn = false,
   cupones = false,
   cuponError = null,
@@ -53,8 +52,6 @@ export function BillingClient({
   soldPlans: SaaSPlan[];
   /** "Allok" / "Rei", resuelto en el servidor (`brand()` no es NEXT_PUBLIC_). */
   brandName: string;
-  /** Rei no tiene prueba gratis: nunca muestra la tarjeta ni el copy de prueba. */
-  trial?: boolean;
   /** Vuelve del portal de Stripe: espera a que el cambio llegue y recarga. */
   portalReturn?: boolean;
   /** Hay códigos de plan gratis (`SAAS_CUPONES`). */
@@ -153,7 +150,7 @@ export function BillingClient({
         <p role="alert" className="rounded-md border border-warning-soft bg-warning-tint px-3 py-2 text-sm text-warning-text">{notice}</p>
       )}
       <div>
-        <p className="kicker">{trial ? `${brandName} SaaS` : "Tu plan"}</p>
+        <p className="kicker">Tu plan</p>
         <h1 className="page-title mt-1 text-2xl font-[700] tracking-tight">Facturación</h1>
         <p className="mt-1 text-sm text-text-2">Gestiona tu plan sin salir de Stripe. Tus conversaciones e historial se conservan aunque pauses la automatización.</p>
       </div>

@@ -42,6 +42,7 @@ export function AppShell({
   systemState = null,
   allokBrand = false,
   productLabel = "allok",
+  helpHref = null,
   children,
 }: {
   branding: Branding;
@@ -63,6 +64,8 @@ export function AppShell({
   allokBrand?: boolean;
   /** Nombre del producto ("allok" / "Rei"), resuelto en el servidor. */
   productLabel?: string;
+  /** «Ayuda» de la barra lateral (soporte de la marca); null la esconde. */
+  helpHref?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -132,6 +135,7 @@ export function AppShell({
         saasMode={saasMode}
         allokBrand={allokBrand}
         productLabel={productLabel}
+        helpHref={helpHref}
         saasPlan={saasPlan}
         open={navOpen}
         onClose={() => setNavOpen(false)}
