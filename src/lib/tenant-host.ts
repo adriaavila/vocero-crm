@@ -174,13 +174,11 @@ export function isKnownAllokHost(
   if (!normalizedHost || normalizedHost === "localhost" || normalizedHost === "127.0.0.1") return true;
   if (isLegacyAppHost(normalizedHost, normalizedRoot) || isSaaSAppHost(normalizedHost, normalizedRoot) || isSaaSAdminHost(normalizedHost, normalizedRoot)) return true;
   if (normalizedHost === normalizedRoot || normalizedHost === `www.${normalizedRoot}`) return true;
-  if (normalizedHost.endsWith(".localhost")) {
-    const prefix = normalizedHost.slice(0, -".localhost".length);
-    return !prefix.includes(".") && (isReservedSubdomain(prefix) || Boolean(tenantSlugFromHost(normalizedHost, normalizedRoot)));
-  }
-  const suffix = `.${normalizedRoot}`;
-  if (!normalizedHost.endsWith(suffix)) return false;
-  const prefix = normalizedHost.slice(0, -suffix.length);
+  // La raíz configurada va primero: con `ALLOK_ROOT_DOMAIN=allok.localhost`
+  // (cookie de sesión válida en el navegador) el negocio es `x.allok.localhost`.
+  const base = [`.${normalizedRoot}`, ".localhost"].find((suffix) => normalizedHost.endsWith(suffix));
+  if (!base) return false;
+  const prefix = normalizedHost.slice(0, -base.length);
   return !prefix.includes(".") && (isReservedSubdomain(prefix) || Boolean(tenantSlugFromHost(normalizedHost, normalizedRoot)));
 }
 
@@ -241,14 +239,8 @@ export function tenantSlugFromHost(
 
   if (isLegacyAppHost(normalizedHost, normalizedRoot)) return null;
 
-  const localSuffix = ".localhost";
-  if (normalizedHost.endsWith(localSuffix)) {
-    const slug = normalizedHost.slice(0, -localSuffix.length);
-    return !isReservedSubdomain(slug) && isTenantSlug(slug) ? slug : null;
-  }
-
-  const suffix = "." + normalizedRoot;
-  if (!normalizedHost.endsWith(suffix)) return null;
+  const suffix = [`.${normalizedRoot}`, ".localhost"].find((value) => normalizedHost.endsWith(value));
+  if (!suffix) return null;
   const prefix = normalizedHost.slice(0, -suffix.length);
   if (!prefix || prefix.includes(".")) return null;
   if (isReservedSubdomain(prefix)) return null;

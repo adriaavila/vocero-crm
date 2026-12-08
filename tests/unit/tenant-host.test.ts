@@ -67,6 +67,13 @@ describe("tenant host resolver", () => {
     expect(tenantSlugFromHost("localhost:3000")).toBeNull();
   });
 
+  it("una raíz bajo .localhost (cookie válida en el navegador) resuelve el negocio", () => {
+    expect(tenantSlugFromHost("clinica.allok.localhost:3320", "allok.localhost")).toBe("clinica");
+    expect(isKnownAllokHost("clinica.allok.localhost:3320", "allok.localhost")).toBe(true);
+    expect(isKnownAllokHost("a.b.allok.localhost:3320", "allok.localhost")).toBe(false);
+    expect(tenantSlugFromHost("app.allok.localhost:3320", "allok.localhost")).toBeNull();
+  });
+
   it("normaliza nombres humanos a slugs seguros", () => {
     expect(slugifyTenantName("Clínica Pérez & Asociados")).toBe(
       "clinica-perez-asociados",

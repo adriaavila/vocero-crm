@@ -237,6 +237,7 @@ export async function getOrganizationForBillingLocked(organizationId: string, tx
 export function tenantOrigin(slug: string, request: Request): string {
   const forwardedHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const protocol = request.headers.get("x-forwarded-proto") ?? "http";
+  const root = process.env.ALLOK_ROOT_DOMAIN?.trim() || "allok.fun";
   if (forwardedHost && (
     forwardedHost === "localhost" ||
     forwardedHost.startsWith("localhost:") ||
@@ -244,9 +245,9 @@ export function tenantOrigin(slug: string, request: Request): string {
     forwardedHost.includes(".localhost:")
   )) {
     const port = forwardedHost.includes(":") ? `:${forwardedHost.split(":").at(-1)}` : "";
-    return `${protocol}://${slug}.localhost${port}`;
+    // Una raíz bajo .localhost (p. ej. allok.localhost) se respeta: con ella la cookie compartida sí vale en el navegador.
+    return `${protocol}://${slug}.${root.endsWith(".localhost") ? root : "localhost"}${port}`;
   }
-  const root = process.env.ALLOK_ROOT_DOMAIN?.trim() || "allok.fun";
   return `https://${slug}.${root}`;
 }
 
