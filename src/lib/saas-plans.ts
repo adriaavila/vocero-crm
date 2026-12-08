@@ -39,7 +39,8 @@ export type PlanCatalogEntry = {
 /**
  * Nombre, precio, copy y cupo de usuarios de cada plan — una sola fuente
  * para toda la UI. El cupo de Agencia (10) es una suposición de producto
- * para que Adrian la confirme; Esencial/Completo mantienen el 3 de siempre.
+ * para que Adrian la confirme. El cupo cuenta al dueño: Completo es él y dos
+ * más; Esencial, solo él.
  */
 export const PLAN_CATALOG: Record<SaaSPlan, PlanCatalogEntry> = {
   basic: {
@@ -54,7 +55,8 @@ export const PLAN_CATALOG: Record<SaaSPlan, PlanCatalogEntry> = {
       "Una bandeja con toda la conversación",
       "Ficha del cliente y su historial",
     ],
-    seats: 3,
+    // Solo el dueño: el equipo (miembros) es de Completo (`lib/auth/session.ts`).
+    seats: 1,
   },
   pro: {
     id: "pro",
@@ -63,9 +65,11 @@ export const PLAN_CATALOG: Record<SaaSPlan, PlanCatalogEntry> = {
     tagline: "Cuando la consulta ya vale plata.",
     answers: "Todo el día, también dentro de tu horario.",
     features: [
-      "Todo lo de Esencial",
-      "Tus ventas en etapas y agenda de citas",
+      // Sin «Todo lo de Esencial»: allok vende solo Completo y Esencial no se ve.
+      "Tu número de siempre, sin cambiar nada",
       "Responde todo el día",
+      "Tus ventas en etapas y agenda de citas",
+      "Bandeja y ficha de cada cliente",
       "Hasta 3 usuarios",
     ],
     seats: 3,
@@ -90,8 +94,8 @@ export const PLAN_CATALOG: Record<SaaSPlan, PlanCatalogEntry> = {
 /**
  * `SAAS_PLANS`: lista separada por comas de los planes que vende este
  * despliegue por checkout/registro — el panel admin puede conceder
- * cualquier plan del catálogo a mano, sin importar esta variable (default
- * `basic,pro`). Pura a propósito — quien llama decide de dónde sale el
+ * cualquier plan del catálogo a mano, sin importar esta variable (default:
+ * allok `pro`, Rei `inmobiliaria`). Pura a propósito — quien llama decide de dónde sale el
  * string (siempre `process.env.SAAS_PLANS`, y siempre del lado del
  * servidor: un componente cliente lo recibe ya resuelto por props).
  * Case-insensitive; un valor desconocido se ignora con un aviso en logs
@@ -109,8 +113,10 @@ export function soldSaaSPlans(raw: string | null | undefined): SaaSPlan[] {
   const requested = tokens.filter(isSaaSPlan);
   const sold = PLAN_ORDER.filter((id) => requested.includes(id));
   if (sold.length > 0) return sold;
-  // Rei vende un solo plan (Agencia) y sin prueba; allok, basic y pro.
-  return activeBrandId() === "rei" ? ["inmobiliaria"] : ["basic", "pro"];
+  // Rei vende un solo plan (Agencia) y sin prueba. allok vende solo Completo:
+  // es la hoja de allok.fun («desde US$99»), y Esencial (US$49) va oculto
+  // desde el 05-10. Para volver a venderlo: SAAS_PLANS=basic,pro.
+  return activeBrandId() === "rei" ? ["inmobiliaria"] : ["pro"];
 }
 
 const STATUS_LABELS: Record<string, string> = {

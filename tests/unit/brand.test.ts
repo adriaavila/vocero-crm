@@ -40,8 +40,8 @@ describe("allok: valores fijos (byte a byte)", () => {
       productName: "allok",
       defaultAccent: "#315cff",
       signupHostHint: "El registro de Allok empieza en",
-      contact: { whatsapp: "584220023684", email: null },
-      pricingHref: "https://allok.fun/#precios",
+      contact: { whatsapp: "13479745199", email: null },
+      pricingHref: "https://allok.fun/agente-whatsapp#precios",
       startMessage: "Hola, vengo de allok.fun. Quiero un agente de WhatsApp para mi negocio.",
       helpMessage: "Hola, necesito recuperar el acceso a mi cuenta de allok.",
     });
@@ -55,7 +55,7 @@ describe("Rei: identidad propia", () => {
     expect(rei.productName).toBe("Rei");
     expect(rei.defaultAccent).toBe("#0a7350");
     expect(rei.pricingHref).toBe("/precios");
-    expect(rei.contact.whatsapp).not.toBe("584220023684");
+    expect(rei.contact.whatsapp).not.toBe("13479745199");
   });
 
   it("el contacto de Rei sale de CONTACT_WHATSAPP/CONTACT_EMAIL, no trae uno de fábrica", () => {

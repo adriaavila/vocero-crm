@@ -14,7 +14,7 @@ import { PLAN_CATALOG } from "@/lib/saas-plans";
 import type { SaaSBillingState, SaaSPlan } from "@/server/saas/billing";
 
 const GRID_COLS: Record<number, string> = {
-  1: "md:grid-cols-1",
+  1: "max-w-md",
   2: "md:grid-cols-2",
   3: "md:grid-cols-3",
 };
@@ -218,7 +218,7 @@ export function BillingClient({
                       <p className="text-lg font-semibold">{plan.name}</p>
                       <p className="mt-1 text-2xl font-[700] tracking-tight">${plan.priceUsd}/mes</p>
                     </div>
-                    {plan.id === "pro" && <Badge variant="success">Más elegido</Badge>}
+                    {plan.id === "pro" && soldPlans.length > 1 && <Badge variant="success">Más elegido</Badge>}
                   </div>
                   <p className="mt-3 text-sm leading-6 text-text-2">{plan.tagline}</p>
                   <ul className="mt-4 space-y-2 text-sm text-text-2">

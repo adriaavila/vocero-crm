@@ -229,8 +229,9 @@ export default function RegisterForm({
   }
 
   const selfServePlan: SaaSPlan = payPlans.includes(plan) ? plan : payPlans.includes("pro") ? "pro" : payPlans[0] ?? plan;
-  // Rei tiene sus legales en su propio host; los de allok viven en el sitio de allok.
-  const legalBase = brand.id === "rei" ? "" : "https://allok.fun";
+  // Rei tiene sus legales en /terminos; los del SaaS de allok, en /legal (los de
+  // allok.fun son de la agencia y no cubren la prueba, el cobro ni el agente).
+  const legalBase = brand.id === "rei" ? "" : "/legal";
 
   async function goToTenant(path: string) {
     const tenant = await fetch("/api/saas/tenant").then((response) =>
@@ -323,7 +324,10 @@ export default function RegisterForm({
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Elegir mi plan ahora</span>
                   <span className="block text-xs text-text-3">Igual tienes tus 7 días gratis: el primer cobro llega cuando terminan.</span>
-                  {payNow && (
+                  {payNow && payPlans.length === 1 && (
+                    <span className="mt-2 block text-xs font-semibold">{PLAN_CATALOG[selfServePlan].name} · US${PLAN_CATALOG[selfServePlan].priceUsd}/mes</span>
+                  )}
+                  {payNow && payPlans.length > 1 && (
                     <span className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan">
                       {payPlans.map((id) => (
                         <button

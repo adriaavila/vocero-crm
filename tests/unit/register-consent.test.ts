@@ -26,11 +26,11 @@ const render = (props: { selfServe?: boolean; adminMode?: boolean; brand: typeof
   );
 
 describe("registro: aceptar los términos", () => {
-  it("el autoservicio de allok enlaza los de allok.fun", () => {
+  it("el autoservicio de allok enlaza los del SaaS, en su propio host", () => {
     const html = render({ selfServe: true, brand: allok });
     expect(html).toContain("Al continuar aceptas");
-    expect(html).toContain('href="https://allok.fun/terminos"');
-    expect(html).toContain('href="https://allok.fun/privacidad"');
+    expect(html).toContain('href="/legal/terminos"');
+    expect(html).toContain('href="/legal/privacidad"');
   });
 
   it("el autoservicio de Rei enlaza sus propias páginas", () => {
