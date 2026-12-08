@@ -39,7 +39,9 @@ export function helpUrl(): string {
 
 /** La marca y su soporte para el texto de los errores del alta de WhatsApp (`lib/onboarding-errors`). */
 export function onboardingBrand(): { brandName: string; supportHref: string | null } {
-  const href = helpUrl();
+  // No es `helpUrl()`: ese mensaje pide recuperar el acceso, y aquí el dueño ya
+  // entró y se trabó conectando su número.
+  const href = contactHref(`Hola, necesito ayuda para conectar mi WhatsApp a ${brand().name}.`);
   return { brandName: brand().name, supportHref: href === "#" ? null : href };
 }
 

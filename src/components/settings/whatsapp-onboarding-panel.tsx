@@ -125,12 +125,23 @@ export function WhatsappOnboardingPanel({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 sm:flex-row">
+        {/* Al cancelar lo normal es reintentar: va primero y lleno, y la ayuda de segunda (`retryFirst`). */}
+        {copy.retry && copy.retryFirst && (
+          <Button type="button" variant="default" className="min-h-11" disabled={retrying} onClick={() => void retry()}>
+            {retrying ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {view.canRetryActivation ? "Terminar la conexión" : "Seguir donde quedé"}
+          </Button>
+        )}
         {copy.action && (
-          <a href={copy.action.href} target="_blank" rel="noreferrer" className={buttonVariants({ className: "min-h-11" })}>
+          <a href={copy.action.href} target="_blank" rel="noreferrer" className={buttonVariants({ variant: copy.retryFirst ? "outline" : "default", className: "min-h-11" })}>
             {copy.action.label}
           </a>
         )}
-        {copy.retry && (
+        {copy.retry && !copy.retryFirst && (
           <Button type="button" variant={copy.action ? "outline" : "default"} className="min-h-11" disabled={retrying} onClick={() => void retry()}>
             {retrying ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />

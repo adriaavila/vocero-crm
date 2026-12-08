@@ -129,6 +129,8 @@ export function EmbeddedSignupBridge({
   const [status, setStatus] = useState<Status>("loading");
   const [errorKind, setErrorKind] = useState<ErrorKind>("generic");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Cancelar: lo normal es reintentar; la ayuda va de segunda (`retryFirst`).
+  const retryFirst = errorKind !== "plan_inactive" && Boolean(onboardingErrorCopy(errorKind, brand).retryFirst);
   const [success, setSuccess] = useState<SuccessDetails | null>(null);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   // Fork (agencia): Instagram/Facebook/TikTok abren la página en su navegador
@@ -551,18 +553,24 @@ export function EmbeddedSignupBridge({
             </span>
             <p className="font-medium text-danger-text">{errorTitle(errorKind, brand)}</p>
             <p className="text-sm text-text-3">{errorMessage ?? errorBody(errorKind, brand)}</p>
+            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && retryFirst && (
+              <Button type="button" variant="default" className="mt-2 min-h-11 w-full" onClick={() => void loadConfig(mode)}>
+                <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
+                Reintentar
+              </Button>
+            )}
             {errorAction(errorKind, brand) && (
               <a
                 href={errorAction(errorKind, brand)!.href}
                 target="_blank"
                 rel="noreferrer"
-                className={buttonVariants({ className: "mt-2 min-h-11 w-full" })}
+                className={buttonVariants({ variant: retryFirst ? "outline" : "default", className: "mt-2 min-h-11 w-full" })}
               >
                 {errorAction(errorKind, brand)!.label}
               </a>
             )}
             {errorKind === "meta_blocked" && <CopyLinkButton />}
-            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && (
+            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && !retryFirst && (
               <Button type="button" variant="outline" className="mt-2 min-h-11 w-full" onClick={() => void loadConfig(mode)}>
                 <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
                 Reintentar
