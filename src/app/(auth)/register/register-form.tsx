@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Copy, ShieldCheck } from "lucide-react";
 import { StateDot } from "@/components/agencia/allok/mark";
 import { capturarOrigenAlta, enviarOrigenAlta } from "@/components/agencia/origen-alta";
+import { correoSugerido } from "@/lib/correo-sugerido";
 import { SETUP_STEP_META, SETUP_STEP_ORDER } from "@/lib/setup-steps";
 import { signUp } from "@/lib/auth/client";
 import { registerFailure, type RegisterFailure } from "@/lib/auth/register-error";
@@ -57,9 +58,11 @@ export default function RegisterForm({
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [sugerencia, setSugerencia] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   // Un correo que ya tiene cuenta no es un fallo: el siguiente paso es entrar.
   const [existingAccount, setExistingAccount] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -282,7 +285,7 @@ export default function RegisterForm({
             type="button"
             variant="outline"
             className="min-h-11 w-full"
-            onClick={() => { setCreated(null); setName(""); setEmail(""); setPassword(""); setSlug(""); setSlugEdited(false); setCopied(false); }}
+            onClick={() => { setCreated(null); setName(""); setEmail(""); setSugerencia(null); setPassword(""); setSlug(""); setSlugEdited(false); setCopied(false); }}
           >
             Crear otro
           </Button>
@@ -391,14 +394,38 @@ export default function RegisterForm({
             <Input
               className="min-h-11"
               id="email"
+              ref={emailRef}
               type="email"
               autoComplete="email"
               required
               aria-invalid={existingAccount || errorField === "email" || undefined}
               aria-describedby={existingAccount ? "register-error" : undefined}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setSugerencia(null);
+              }}
+              onBlur={() => setSugerencia(correoSugerido(email))}
             />
+            <p aria-live="polite" className="text-xs text-text-2 empty:!mt-0">
+              {sugerencia && (
+                <>
+                  ¿Quisiste decir{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-foreground underline underline-offset-2"
+                    onClick={() => {
+                      setEmail(sugerencia);
+                      setSugerencia(null);
+                      emailRef.current?.focus();
+                    }}
+                  >
+                    {sugerencia}
+                  </button>
+                  ?
+                </>
+              )}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">{adminMode ? "Contraseña temporal" : "Contraseña"}</Label>
