@@ -148,6 +148,8 @@ export function EmbeddedSignupBridge({
   const cancelReportedRef = useRef(false);
   const sdkTimerRef = useRef<number | null>(null);
   const openTimerRef = useRef<number | null>(null);
+  // Cada toque abre un intento; la respuesta de uno viejo no pisa al nuevo.
+  const attemptRef = useRef(0);
 
   const loadConfig = useCallback(async (nextMode: Mode) => {
     setStatus("loading");
@@ -348,7 +350,7 @@ export function EmbeddedSignupBridge({
   }, [exchangeWhenReady, reportCancel]);
 
   function onModeChange(next: Mode) {
-    if (status === "processing" || (status === "opening" && !openingStalled)) return;
+    if (status === "processing" || status === "opening") return;
     setMode(next);
     modeRef.current = next;
     void loadConfig(next);
@@ -361,16 +363,19 @@ export function EmbeddedSignupBridge({
     // Un error del intento anterior no se arrastra a este.
     setErrorKind("generic");
     cancelReportedRef.current = false;
+    const attempt = ++attemptRef.current;
     setOpeningStalled(false);
     if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
     openTimerRef.current = window.setTimeout(() => setOpeningStalled(true), META_POPUP_STALL_MS);
     const cloudApi = mode === "cloud_api";
     window.FB.login(
       (response: FBLoginResponse) => {
+        const code = response.authResponse?.code;
+        // Una ventana anterior que se cerró sin terminar no cancela el intento en curso.
+        if (!code && attempt !== attemptRef.current) return;
         if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
         openTimerRef.current = null;
         setOpeningStalled(false);
-        const code = response.authResponse?.code;
         if (!code) {
           // El popup se cerró sin terminar. Si Meta mandó su evento CANCEL ya
           // quedó anotado con más detalle; si no, se anota aquí.
