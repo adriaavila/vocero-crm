@@ -45,25 +45,30 @@ export function AllokNavHead({ businessName }: { businessName: string }) {
 
   return (
     <div className="min-w-0 flex-1">
-      <AllokWordmark state={state} size={26} className="ml-0.5 text-foreground" />
+      <AllokWordmark className="ml-0.5 text-foreground" />
       {href ? (
         <Link
           href={href}
-          className="mt-5 block rounded-md border bg-background p-3 transition-colors hover:border-border-strong"
+          className="mt-6 block border bg-background p-3 transition-colors hover:border-border-strong"
         >
           {body}
         </Link>
       ) : (
-        <div className="mt-5 rounded-md border bg-background p-3">{body}</div>
+        <div className="mt-6 border bg-background p-3">{body}</div>
       )}
     </div>
   );
 }
 
-/** La marca en la barra superior del móvil: el mismo punto, más chico. */
+/** La marca en la barra superior del móvil, y a su lado el estado en su propio punto. */
 export function AllokShellBrand() {
   const snapshot = useSystemState();
   if (!snapshot) return null;
   const settingUp = Boolean(snapshot.setup) && (snapshot.whatsapp.status === "missing" || snapshot.state === "pausado");
-  return <AllokWordmark state={settingUp ? "pausado" : snapshot.state} size={21} className="text-foreground" />;
+  return (
+    <span className="inline-flex items-center gap-2.5 text-foreground">
+      <AllokWordmark />
+      <StateDot state={settingUp ? "pausado" : snapshot.state} size={7} />
+    </span>
+  );
 }

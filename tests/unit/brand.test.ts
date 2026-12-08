@@ -38,7 +38,7 @@ describe("allok: valores fijos (byte a byte)", () => {
       name: "allok",
       Name: "Allok",
       productName: "allok",
-      defaultAccent: "#0b0d0e",
+      defaultAccent: "#315cff",
       signupHostHint: "El registro de Allok empieza en",
       contact: { whatsapp: "584220023684", email: null },
       pricingHref: "https://allok.fun/#precios",

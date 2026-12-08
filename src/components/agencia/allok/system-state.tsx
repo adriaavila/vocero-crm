@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { STATE_DOT, type SystemSnapshot } from "@/lib/estado";
-import { allokFaviconSvg } from "@/lib/favicon";
+import { ALLOK_BLUE, allokFaviconSvg } from "@/lib/favicon";
 import { useEvents } from "@/components/use-events";
 
 const ICON_ID = "allok-state-icon";
@@ -109,7 +109,10 @@ export function SystemStateProvider({
       link.rel = "icon";
       link.type = "image/svg+xml";
     }
-    link.href = `data:image/svg+xml,${encodeURIComponent(allokFaviconSvg(STATE_DOT[state]))}`;
+    // El punto es azul (la marca) mientras todo anda; ámbar o gris solo cuando
+    // algo espera por una persona o el agente está apagado.
+    const dot = state === "activo" || state === "atendiendo" ? ALLOK_BLUE : STATE_DOT[state];
+    link.href = `data:image/svg+xml,${encodeURIComponent(allokFaviconSvg(dot))}`;
     const icon = link;
     const keepLast = () => {
       if (document.head.lastElementChild !== icon) document.head.appendChild(icon);

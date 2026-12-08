@@ -175,7 +175,7 @@ describe("el símbolo de allok", () => {
 
   it("icon.svg dibuja la misma geometría que el favicon", () => {
     const svg = readFileSync("src/app/icon.svg", "utf8");
-    expect(svg).toContain(`rx="17"`);
+    expect(svg).toContain(`rx="15"`);
     expect(svg).toContain(`d="${ALLOK_MARK.ring}"`);
     expect(svg).toContain(`stroke-width="${ALLOK_MARK.stroke}"`);
     expect(svg).toContain(`cx="${ALLOK_MARK.dot.cx}" cy="${ALLOK_MARK.dot.cy}" r="${ALLOK_MARK.dot.r}"`);

@@ -92,8 +92,9 @@ export function brandById(id: BrandId): Brand {
     name: "allok",
     Name: "Allok",
     productName: "allok",
-    // Tinta — el acento del SaaS allok (SAAS_BRANDING en lib/branding.ts).
-    defaultAccent: "#0b0d0e",
+    // Electric Blue — la acción principal del sistema de allok.fun (v2). Un
+    // negocio que eligió su acento lo conserva (server/branding.ts).
+    defaultAccent: "#315cff",
     signupHostHint: "El registro de Allok empieza en",
     // El WhatsApp de allok es de allok: fijo, no sale del entorno.
     contact: { whatsapp: "584220023684", email: null },
