@@ -158,10 +158,10 @@ export function FunnelStrip({ stages, leads }: { stages: StageDto[]; leads: { st
               <span className="font-mono text-[19px] font-semibold leading-tight tabular-nums">{s.reached}</span>
               <span className="text-[11.5px] text-text-3">llegaron</span>
             </span>
-            <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-[var(--ground-3)]">
+            <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-[var(--bar-radius)] bg-[var(--ground-3)]">
               <span
                 data-state={s.won ? "activo" : undefined}
-                className={cn("ak-grow-x block h-full rounded-full", s.won ? "bg-[var(--st)]" : "bg-foreground")}
+                className={cn("ak-grow-x block h-full rounded-[var(--bar-radius)]", s.won ? "bg-[var(--st)]" : "bg-foreground")}
                 style={{ width: `${Math.max(s.share * 100, 4)}%`, transformOrigin: "0 50%", "--i": i } as React.CSSProperties}
               />
             </span>

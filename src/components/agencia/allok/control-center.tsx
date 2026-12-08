@@ -167,7 +167,7 @@ export function ControlCenter({
         {!quiet && (
         <section
           aria-label="Estado de tu negocio"
-          className="ak-ink mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border border-border bg-background px-4 py-3 shadow-md md:px-5"
+          className="ak-ink mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--surface-radius,16px)] border border-border bg-background px-4 py-3 shadow-md md:px-5"
         >
           <span className="flex items-center gap-2.5">
             <StateDot state={status.strip.state} size={10} decorative />
@@ -200,7 +200,7 @@ export function ControlCenter({
             <AskBox productLabel={productLabel} remainingToday={askRemaining} />
 
             {/* La firma de la pantalla: el día del negocio, hora por hora. */}
-            <section aria-label="Hoy, hora por hora" className="ak-ink mt-5 overflow-hidden rounded-[22px] border border-border bg-background shadow-md">
+            <section aria-label="Hoy, hora por hora" className="ak-ink mt-5 overflow-hidden rounded-[var(--surface-radius,22px)] border border-border bg-background shadow-md">
               <DayLine day={centro.day} timezone={tz} owner={owner} productLabel={productLabel} />
             </section>
 
@@ -225,7 +225,7 @@ function PlanStrip({ plan, timezone, owner }: { plan: PlanState; timezone: strin
   const ending = plan.kind === "trial_ending";
   const pct = plan.replies ? Math.round((plan.replies.used / plan.replies.cap) * 100) : 0;
   return (
-    <section aria-label="Tu plan" className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] border bg-background px-4 py-3 md:px-5">
+    <section aria-label="Tu plan" className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--surface-radius,16px)] border bg-background px-4 py-3 md:px-5">
       <div className="min-w-0">
         {ending && (
           <p className="mb-1 flex items-center gap-2.5 text-[15px] font-semibold">
@@ -244,9 +244,9 @@ function PlanStrip({ plan, timezone, owner }: { plan: PlanState; timezone: strin
               aria-valuemin={0}
               aria-valuemax={plan.replies.cap}
               aria-valuenow={plan.replies.used}
-              className="h-1.5 w-40 overflow-hidden rounded-full bg-[var(--ground-3)]"
+              className="h-1.5 w-40 overflow-hidden rounded-[var(--bar-radius)] bg-[var(--ground-3)]"
             >
-              <div className="h-full rounded-full bg-foreground" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-[var(--bar-radius)] bg-foreground" style={{ width: `${pct}%` }} />
             </div>
             <span className="font-mono text-[11px] tabular-nums text-text-3">
               {plan.replies.used}/{plan.replies.cap} respuestas
@@ -297,7 +297,7 @@ function Readiness({ readiness, prominent = false }: { readiness: ReadinessRespo
   return (
     <section
       aria-labelledby="puesta-en-marcha"
-      className={cn("mt-5 rounded-lg border bg-background p-5", prominent && "rounded-[16px] p-5 shadow-md md:p-6")}
+      className={cn("mt-5 rounded-lg border bg-background p-5", prominent && "rounded-[var(--surface-radius,16px)] p-5 [box-shadow:var(--surface-shadow,var(--shadow-md))] md:p-6")}
     >
       <h2 id="puesta-en-marcha" className={cn("font-semibold tracking-[-0.01em]", prominent ? "text-[19px]" : "text-[15px]")}>
         {prominent ? "Pon a trabajar a tu agente" : "Puesta en marcha"}

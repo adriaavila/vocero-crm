@@ -33,7 +33,7 @@ export default async function AdminPage() {
         {/* Fork (agencia): embudo por canal de entrada y por semana. */}
         <AdminEmbudo tenants={tenants} />
 
-        <section className="mt-6 overflow-hidden rounded-xl border bg-background shadow-sm">
+        <section className="mt-6 overflow-hidden rounded-lg border bg-background shadow-sm">
           <AdminTenantsTable tenants={tenants} soldPlan={soldSaaSPlans(process.env.SAAS_PLANS)[0]} />
         </section>
 
