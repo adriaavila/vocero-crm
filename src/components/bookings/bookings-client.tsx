@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -190,8 +191,11 @@ export function BookingsClient() {
         </h3>
         {bookings.length === 0 && (
           <p className="text-sm text-text-3">
-            Todavía no hay nada agendado. Configura tu horario en Ajustes →
-            Agenda para empezar a recibir citas.
+            Todavía no hay nada agendado. Configura tu horario en{" "}
+            <Link href="/settings/calendar" className="font-medium text-brand-text underline underline-offset-2">
+              Ajustes → Agenda
+            </Link>{" "}
+            para empezar a recibir citas.
           </p>
         )}
         <ul className="divide-y rounded-md border">

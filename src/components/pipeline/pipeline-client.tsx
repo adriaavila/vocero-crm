@@ -181,6 +181,11 @@ export function PipelineClient() {
       </header>
       {/* Capa de agencia: el embudo de allok arriba del tablero (solo SaaS). */}
       <FunnelStrip stages={stages} leads={leads} />
+      {stages.length > 0 && leads.length === 0 && (
+        <p className="border-b px-4 py-2.5 text-xs text-text-3 sm:px-6">
+          Aquí aparecen tus ventas en curso: cuando el agente o una persona mueva una conversación a Ventas, la verás en su etapa.
+        </p>
+      )}
 
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
