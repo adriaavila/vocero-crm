@@ -22,6 +22,13 @@
 /** Cuánto esperar al SDK de Meta antes de decirle al dueño que no cargó. */
 export const META_SDK_TIMEOUT_MS = 12_000;
 
+/**
+ * Cuánto esperar la respuesta de `FB.login` antes de volver a habilitar el
+ * botón. Si el navegador bloquea la ventana de Meta, el SDK nunca llama de
+ * vuelta y el botón quedaba en «Abriendo Meta…» para siempre.
+ */
+export const META_POPUP_STALL_MS = 8_000;
+
 const IN_APP_BROWSERS: Array<[RegExp, string]> = [
   [/Instagram/i, "Instagram"],
   [/FBAN|FBAV|FB_IAB|FBIOS|FB4A|\bMessenger/i, "Facebook"],
