@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isSaaSPlan, planMeetsTier } from "@/lib/saas-plans";
+import { inPastDueGrace } from "@/lib/plan-estado";
 import { isAllokSaaSMode } from "@/lib/tenant-host";
 
 /** Espejo de `SELF_SERVE_TRIAL_*` en `server/saas/billing` (sin importarlo: evita el ciclo). */
@@ -102,7 +103,7 @@ export function automationAccessFromMetadata(
     return { allowed: false, status: "inactive" };
   }
   return {
-    allowed: normalized === "active" || normalized === "trialing",
+    allowed: normalized === "active" || normalized === "trialing" || inPastDueGrace(billing as Metadata),
     status: normalized,
   };
 }

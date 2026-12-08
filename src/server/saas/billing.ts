@@ -25,6 +25,8 @@ export type SaaSBillingState = {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   updatedAt: string | null;
+  /** Inicio del periodo de gracia: cuándo entró a past_due (null en cualquier otro estado). */
+  pastDueSince?: string | null;
   /** Origen de la concesión manual (`manual_<YYYY-MM-DD>`) — null si nunca se concedió a mano. */
   source: string | null;
   /** Email del admin de allok que concedió el plan a mano por última vez. */
@@ -129,6 +131,7 @@ export function billingFromMetadata(raw: string | null | undefined): SaaSBilling
     currentPeriodEnd: typeof billing.currentPeriodEnd === "string" ? billing.currentPeriodEnd : null,
     cancelAtPeriodEnd: billing.cancelAtPeriodEnd === true,
     updatedAt: typeof billing.updatedAt === "string" ? billing.updatedAt : null,
+    pastDueSince: typeof billing.pastDueSince === "string" ? billing.pastDueSince : null,
     source: typeof billing.source === "string" ? billing.source : null,
     grantedBy: typeof billing.grantedBy === "string" ? billing.grantedBy : null,
     grantedAt: typeof billing.grantedAt === "string" ? billing.grantedAt : null,
@@ -283,6 +286,13 @@ export function mergeBillingState(
     ...patch,
     updatedAt: patch.updatedAt ?? new Date().toISOString(),
   };
+  // El reloj de gracia corre desde la entrada a past_due; los reintentos fallidos no lo reinician.
+  next.pastDueSince =
+    next.status !== "past_due"
+      ? null
+      : current.status === "past_due"
+        ? (current.pastDueSince ?? current.updatedAt ?? next.updatedAt)
+        : next.updatedAt;
   // Stripe puede entregar eventos fuera de orden. El estado vigente gana por
   // fecha del evento, no por el orden en que llegaron al servidor.
   // `incomplete` es un marcador provisional escrito al crear Checkout; no
