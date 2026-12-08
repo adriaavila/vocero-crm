@@ -213,6 +213,11 @@ async function readOrganizationBilling(organizationId: string, db: DbOrTx): Prom
   return billingFromMetadata(rows[0]?.metadata);
 }
 
+export async function getUserEmail(userId: string, db: DbOrTx = getDb()): Promise<string | null> {
+  const rows = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId)).limit(1);
+  return rows[0]?.email ?? null;
+}
+
 export async function getOrganizationForBilling(organizationId: string, db: DbOrTx = getDb()) {
   const rows = await db
     .select({ id: schema.organization.id, name: schema.organization.name, slug: schema.organization.slug, metadata: schema.organization.metadata })

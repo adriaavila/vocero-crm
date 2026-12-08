@@ -5,6 +5,7 @@ import {
   checkoutBlockedReason,
   getOrganizationBilling,
   getOrganizationForBilling,
+  getUserEmail,
   hadPriorSubscription,
   pendingCheckoutBilling,
   priceIdForPlan,
@@ -60,9 +61,16 @@ export const POST = withOwner<[Request]>(async (session, request: Request) => {
     }
   }
 
+  // El recibo y las facturas de Stripe salen a este correo.
+  const email = (await getUserEmail(session.userId)) ?? undefined;
+  if (current.customerId && email) {
+    const existing = await stripe.customers.retrieve(current.customerId);
+    if (!existing.deleted && !existing.email) await stripe.customers.update(current.customerId, { email });
+  }
   const customer = current.customerId
     ? current.customerId
     : (await stripe.customers.create({
+        email,
         name: organization.name,
         metadata: { organizationId: session.organizationId },
       })).id;
@@ -77,6 +85,10 @@ export const POST = withOwner<[Request]>(async (session, request: Request) => {
     success_url: `${dashboardOrigin}/overview?billing=success`,
     cancel_url: `${dashboardOrigin}/overview?billing=cancelled`,
     allow_promotion_codes: true,
+    locale: "es",
+    tax_id_collection: { enabled: true },
+    // Con `customer` existente, Stripe exige poder guardar lo que se capture.
+    customer_update: { name: "auto", address: "auto" },
     billing_address_collection: "auto",
     integration_identifier: `allok-saas-${parsed.data.plan}-${randomIntegrationSuffix()}`,
     metadata: {
