@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Megaphone, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
@@ -23,7 +24,15 @@ const STAGE_DOT: Record<string, string> = {
 };
 const STAGE_DOT_FALLBACK = "#8391aa";
 
-function EmptyState({ onSeeded }: { onSeeded: () => void }) {
+function EmptyState({
+  onSeeded,
+  saasMode,
+  whatsappConnected,
+}: {
+  onSeeded: () => void;
+  saasMode: boolean;
+  whatsappConnected: boolean;
+}) {
   const [seeding, setSeeding] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -35,6 +44,27 @@ function EmptyState({ onSeeded }: { onSeeded: () => void }) {
     setSeeding(false);
     if (res?.ok) onSeeded();
     else setFailed(true);
+  }
+
+  if (saasMode) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="font-serif text-[21px] italic leading-tight text-foreground">
+          Sin conversaciones todavía
+        </p>
+        <p className="text-xs text-text-3">
+          {whatsappConnected
+            ? "Cuando un cliente te escriba por WhatsApp, su conversación aparecerá aquí."
+            : "Conecta tu WhatsApp para que lleguen aquí las conversaciones de tus clientes."}
+        </p>
+        <Link
+          href={whatsappConnected ? "/lab" : "/settings/whatsapp"}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-2"
+        >
+          {whatsappConnected ? "Probar tu agente" : "Conectar WhatsApp"}
+        </Link>
+      </div>
+    );
   }
 
   return (
@@ -67,7 +97,11 @@ export function ConversationList({
   selectedId,
   onSelect,
   onSeeded,
+  saasMode = false,
+  whatsappConnected = true,
 }: {
+  saasMode?: boolean;
+  whatsappConnected?: boolean;
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
@@ -168,7 +202,7 @@ export function ConversationList({
                         : `Ver solo ${CHANNEL_LABEL[ch]}`
                     }
                     className={cn(
-                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
+                      "flex items-center gap-1 rounded-[var(--chip-radius)] border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
                       on
                         ? "border-brand bg-brand-veil text-foreground"
                         : "text-text-3 hover:bg-accent",
@@ -186,7 +220,7 @@ export function ConversationList({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+        <div className="flex items-center gap-2 rounded-[var(--chip-radius)] border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
@@ -217,7 +251,7 @@ export function ConversationList({
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[5px] text-[12.5px] font-semibold transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border px-2.5 py-[5px] text-[12.5px] font-semibold transition-colors",
               filter === f.id
                 ? "border-brand bg-brand text-brand-fg"
                 : "border-border-strong bg-background text-text-2 hover:border-text-3"
@@ -226,7 +260,7 @@ export function ConversationList({
             {f.label}
             <span
               className={cn(
-                "rounded-full px-1.5 text-[11px]",
+                "rounded-[var(--chip-radius)] px-1.5 text-[11px]",
                 filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
               )}
             >
@@ -241,7 +275,7 @@ export function ConversationList({
             onChange={(e) => setStage(e.target.value)}
             aria-label="Filtrar por etapa del embudo"
             className={cn(
-              "ml-auto min-w-0 max-w-[42%] truncate rounded-full border px-2 py-[5px] text-[12.5px] font-semibold transition-colors",
+              "ml-auto min-w-0 max-w-[42%] truncate rounded-[var(--chip-radius)] border px-2 py-[5px] text-[12.5px] font-semibold transition-colors",
               stage === "all"
                 ? "border-border-strong bg-background text-text-2 hover:border-text-3"
                 : "border-brand bg-brand text-brand-fg"
@@ -261,7 +295,7 @@ export function ConversationList({
         {loading ? (
           <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
-          <EmptyState onSeeded={onSeeded} />
+          <EmptyState onSeeded={onSeeded} saasMode={saasMode} whatsappConnected={whatsappConnected} />
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             Sin resultados para este filtro.
