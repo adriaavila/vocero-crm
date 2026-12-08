@@ -98,7 +98,7 @@ export function ChatPrueba() {
                 key={s}
                 type="button"
                 onClick={() => void send(s)}
-                className="min-h-11 rounded-full border border-border-strong bg-background px-3 text-sm text-text-2 hover:border-foreground"
+                className="min-h-11 rounded-[var(--chip-radius)] border border-border-strong bg-background px-3 text-sm text-text-2 hover:border-foreground"
               >
                 {s}
               </button>

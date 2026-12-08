@@ -25,6 +25,8 @@ export type SaaSBillingState = {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   updatedAt: string | null;
+  /** Inicio del periodo de gracia: cuándo entró a past_due (null en cualquier otro estado). */
+  pastDueSince?: string | null;
   /** Origen de la concesión manual (`manual_<YYYY-MM-DD>`) — null si nunca se concedió a mano. */
   source: string | null;
   /** Email del admin de allok que concedió el plan a mano por última vez. */
@@ -129,6 +131,7 @@ export function billingFromMetadata(raw: string | null | undefined): SaaSBilling
     currentPeriodEnd: typeof billing.currentPeriodEnd === "string" ? billing.currentPeriodEnd : null,
     cancelAtPeriodEnd: billing.cancelAtPeriodEnd === true,
     updatedAt: typeof billing.updatedAt === "string" ? billing.updatedAt : null,
+    pastDueSince: typeof billing.pastDueSince === "string" ? billing.pastDueSince : null,
     source: typeof billing.source === "string" ? billing.source : null,
     grantedBy: typeof billing.grantedBy === "string" ? billing.grantedBy : null,
     grantedAt: typeof billing.grantedAt === "string" ? billing.grantedAt : null,
@@ -210,6 +213,11 @@ async function readOrganizationBilling(organizationId: string, db: DbOrTx): Prom
   return billingFromMetadata(rows[0]?.metadata);
 }
 
+export async function getUserEmail(userId: string, db: DbOrTx = getDb()): Promise<string | null> {
+  const rows = await db.select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, userId)).limit(1);
+  return rows[0]?.email ?? null;
+}
+
 export async function getOrganizationForBilling(organizationId: string, db: DbOrTx = getDb()) {
   const rows = await db
     .select({ id: schema.organization.id, name: schema.organization.name, slug: schema.organization.slug, metadata: schema.organization.metadata })
@@ -237,6 +245,7 @@ export async function getOrganizationForBillingLocked(organizationId: string, tx
 export function tenantOrigin(slug: string, request: Request): string {
   const forwardedHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const protocol = request.headers.get("x-forwarded-proto") ?? "http";
+  const root = process.env.ALLOK_ROOT_DOMAIN?.trim() || "allok.fun";
   if (forwardedHost && (
     forwardedHost === "localhost" ||
     forwardedHost.startsWith("localhost:") ||
@@ -244,9 +253,9 @@ export function tenantOrigin(slug: string, request: Request): string {
     forwardedHost.includes(".localhost:")
   )) {
     const port = forwardedHost.includes(":") ? `:${forwardedHost.split(":").at(-1)}` : "";
-    return `${protocol}://${slug}.localhost${port}`;
+    // Una raíz bajo .localhost (p. ej. allok.localhost) se respeta: con ella la cookie compartida sí vale en el navegador.
+    return `${protocol}://${slug}.${root.endsWith(".localhost") ? root : "localhost"}${port}`;
   }
-  const root = process.env.ALLOK_ROOT_DOMAIN?.trim() || "allok.fun";
   return `https://${slug}.${root}`;
 }
 
@@ -282,6 +291,13 @@ export function mergeBillingState(
     ...patch,
     updatedAt: patch.updatedAt ?? new Date().toISOString(),
   };
+  // El reloj de gracia corre desde la entrada a past_due; los reintentos fallidos no lo reinician.
+  next.pastDueSince =
+    next.status !== "past_due"
+      ? null
+      : current.status === "past_due"
+        ? (current.pastDueSince ?? current.updatedAt ?? next.updatedAt)
+        : next.updatedAt;
   // Stripe puede entregar eventos fuera de orden. El estado vigente gana por
   // fecha del evento, no por el orden en que llegaron al servidor.
   // `incomplete` es un marcador provisional escrito al crear Checkout; no

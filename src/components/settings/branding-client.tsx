@@ -165,7 +165,7 @@ export function BrandingClient({
                   title={label}
                   aria-label={label}
                   className={cn(
-                    "flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                    "flex items-center gap-2 rounded-[var(--chip-radius)] border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
                     accent.toLowerCase() === hex
                       ? "border-text-2 bg-secondary"
                       : "border-border-strong hover:bg-accent"
@@ -180,7 +180,7 @@ export function BrandingClient({
               ))}
               <label
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                  "flex cursor-pointer items-center gap-2 rounded-[var(--chip-radius)] border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
                   !isPreset ? "border-text-2 bg-secondary" : "border-border-strong hover:bg-accent"
                 )}
               >
@@ -222,7 +222,7 @@ export function BrandingClient({
                 <span className="kicker mt-1.5 block">CRM · WhatsApp</span>
               </div>
               <span className="flex-1" />
-              <span className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg shadow-sm">
+              <span className="rounded-[var(--btn-radius,9999px)] bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg shadow-sm">
                 Botón de ejemplo
               </span>
             </div>

@@ -23,8 +23,8 @@ describe("Catálogo de planes SaaS", () => {
     expect(PLAN_CATALOG.inmobiliaria.priceUsd).toBe(299);
   });
 
-  it("cupo de usuarios: Esencial/Completo en 3 (como siempre), Agencia en 10", () => {
-    expect(PLAN_CATALOG.basic.seats).toBe(3);
+  it("cupo de usuarios (cuenta al dueño): Esencial solo él (el equipo es de Completo), Completo 3, Agencia 10", () => {
+    expect(PLAN_CATALOG.basic.seats).toBe(1);
     expect(PLAN_CATALOG.pro.seats).toBe(3);
     expect(PLAN_CATALOG.inmobiliaria.seats).toBe(10);
   });
@@ -64,10 +64,10 @@ describe("Catálogo de planes SaaS", () => {
   });
 
   describe("soldSaaSPlans — SAAS_PLANS", () => {
-    it("sin configurar, vende basic y pro (el comportamiento de siempre)", () => {
-      expect(soldSaaSPlans(undefined)).toEqual(["basic", "pro"]);
-      expect(soldSaaSPlans(null)).toEqual(["basic", "pro"]);
-      expect(soldSaaSPlans("")).toEqual(["basic", "pro"]);
+    it("sin configurar, allok vende solo Completo (la hoja de allok.fun; Esencial va oculto)", () => {
+      expect(soldSaaSPlans(undefined)).toEqual(["pro"]);
+      expect(soldSaaSPlans(null)).toEqual(["pro"]);
+      expect(soldSaaSPlans("")).toEqual(["pro"]);
     });
 
     it("bajo BRAND=rei, sin configurar vende solo Agencia (inmobiliaria)", () => {
@@ -92,7 +92,7 @@ describe("Catálogo de planes SaaS", () => {
     });
 
     it("una lista solo de valores desconocidos cae al default", () => {
-      expect(soldSaaSPlans("enterprise,foo")).toEqual(["basic", "pro"]);
+      expect(soldSaaSPlans("enterprise,foo")).toEqual(["pro"]);
     });
 
     it("no distingue mayúsculas", () => {

@@ -37,6 +37,18 @@ export function helpUrl(): string {
   return contactHref(brand().helpMessage);
 }
 
+/** «Ayuda» en la barra lateral: quien ya entró pide ayuda, no recuperar el acceso. */
+export function appHelpUrl(): string | null {
+  const href = contactHref(`Hola, necesito ayuda con ${brand().name}.`);
+  return href === "#" ? null : href;
+}
+
+/** «Cerrar tu cuenta» en Mi cuenta: pedir que se borre el negocio y sus datos. */
+export function closeAccountUrl(): string | null {
+  const href = contactHref(`Hola, quiero cerrar mi cuenta de ${brand().name} y que borren los datos de mi negocio.`);
+  return href === "#" ? null : href;
+}
+
 /** La marca y su soporte para el texto de los errores del alta de WhatsApp (`lib/onboarding-errors`). */
 export function onboardingBrand(): { brandName: string; supportHref: string | null } {
   // No es `helpUrl()`: ese mensaje pide recuperar el acceso, y aquí el dueño ya

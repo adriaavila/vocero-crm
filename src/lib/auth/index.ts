@@ -14,6 +14,7 @@ import {
 import { isPublicSignupAllowed, isSaaSSelfServe } from "@/server/auth/registration";
 import { brand } from "@/lib/brand";
 import { isEmailConfigured } from "@/server/agencia/email";
+import { reenvioDeConfirmacion, sendVerifyEmail } from "@/server/agencia/verificar-correo";
 import {
   RESET_TOKEN_TTL_SECONDS,
   sendPasswordResetEmail,
@@ -71,6 +72,7 @@ const RATE_LIMITED_PATHS = new Set([
   "/sign-up/email",
   "/request-password-reset",
   "/reset-password",
+  "/send-verification-email",
 ]);
 
 function createAuth() {
@@ -139,6 +141,22 @@ function createAuth() {
           }
         : {}),
     },
+    // Fork (agencia): «Confirma tu correo» al darse de alta en el autoservicio
+    // de allok, sin bloquear nada (`requireEmailVerification: false` arriba).
+    // Solo el alta desde el navegador trae `request`: la del admin y la del
+    // equipo llaman a `auth.api` sin él y no reciben este correo (no tienen
+    // prueba). Ver server/agencia/verificar-correo.ts.
+    ...(isAllokSaaSMode() && brand().id === "allok" && isSaaSSelfServe() && isEmailConfigured()
+      ? {
+          emailVerification: {
+            sendOnSignUp: true,
+            autoSignInAfterVerification: true,
+            sendVerificationEmail: async ({ user, url }: { user: { email: string }; url: string }, request?: Request) => {
+              if (request || reenvioDeConfirmacion.getStore()) void sendVerifyEmail({ to: user.email, url });
+            },
+          },
+        }
+      : {}),
     plugins: [
       organization({
         creatorRole: "owner",

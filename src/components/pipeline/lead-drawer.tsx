@@ -259,7 +259,7 @@ export function LeadDrawer({
                     aria-pressed={actual}
                     aria-label={`Mover a ${s.name}`}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                      "rounded-[var(--chip-radius)] border px-2.5 py-1 text-xs transition-colors",
                       actual
                         ? "border-brand bg-brand-tint font-semibold text-brand-text"
                         : "border-border text-text-2 hover:bg-accent"

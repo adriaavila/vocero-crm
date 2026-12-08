@@ -78,6 +78,8 @@
     --radius-sm: 9px;
     --radius: 12px;
     --radius-lg: 16px;
+    --chip-radius: 9999px;
+    --bar-radius: 9999px;
     --shadow-sm: 0 1px 2px rgba(8, 27, 82, 0.06);
     --shadow-md: 0 14px 40px -16px rgba(8, 27, 82, 0.16);
     --shadow-pop: 0 30px 80px -20px rgba(8, 27, 82, 0.22),
@@ -290,6 +292,40 @@
     --btn-press: var(--allok-press);
     /* La pista de un interruptor apagado: tiene que verse sobre blanco. */
     --switch-off: #8a9097; /* el gris de «pausado»: 3,22:1 sobre blanco, 3,03:1 sobre Cloud */
+  }
+
+  /*
+    ── allok v2 · «De problema a sistema» (allok.fun desde #61, 11-11) ─────────
+    Ink, Cloud, Electric Blue y Steel: allok-fun/src/styles/allok/tokens.json.
+    Solo allok: Rei pinta lo suyo, y lo que Rei no redefine no debe cambiarle.
+    Va ANTES del bloque oscuro: a igual especificidad el oscuro gana en lo que
+    también define, y lo que solo vive acá (radios, sombra plana) vale en los dos.
+      - El azul es la acción principal, el foco y el resultado; nunca un estado.
+      - Superficies cuadradas; controles de 4 px; nunca una píldora.
+      - Sin sombra en lo que no flota: la jerarquía la dan escalones y líneas.
+  */
+  :root[data-saas="true"]:not([data-brand="rei"]) {
+    --signal: #315cff;
+    --ink-60: #586168; /* steel-deep: el texto de apoyo, 6,1:1 sobre blanco */
+    --text-3: #646c72; /* steel, un punto más hondo: 4,5:1 aun sobre ground-3 */
+    --ground-2: #eff1f2;
+    --ground-3: #e9edef; /* el ground-2 de allok.fun */
+    --ground-4: #dde2e5;
+    --hairline: #dfe3e5;
+    --rule: #c6ccd0;
+    --radius-sm: 4px;
+    --radius: 4px;
+    --radius-lg: 0px;
+    --btn-radius: 4px;
+    --chip-radius: 4px;
+    --bar-radius: 0px; /* barras de datos: cantos rectos */
+    /* Solo los define allok; en Rei y Vocero manda el valor de respaldo del uso. */
+    --surface-radius: 0px;
+    --control-radius: 4px;
+    --surface-shadow: 0 0 #0000;
+    /* Sombra nula y no `none`: Tailwind la compone con el anillo de foco en una
+       lista, y un `none` adentro anula la lista entera (y el foco con ella). */
+    --shadow-sm: 0 0 #0000;
   }
 
   :root[data-theme="dark"][data-saas="true"] {
@@ -1021,80 +1057,6 @@
   }
 }
 
-/*
-  La portada del login: un tablero de conversaciones de una noche cualquiera.
-  Cada punto es una conversación que llega; allok la atiende (azul) y queda
-  resuelta (verde). Una de cada tanto te toca a ti (ámbar) antes de cerrarse.
-  Es la promesa de la marca contada con su propio código de color, sin cifras.
-*/
-.ak-night {
-  background-color: var(--ground-4);
-}
-.ak-night[data-run="allok"] {
-  animation: ak-night var(--d, 7s) var(--ease-out) infinite;
-  animation-delay: var(--at, 0s);
-}
-.ak-night[data-run="tu"] {
-  animation: ak-night-tu var(--d, 7s) var(--ease-out) infinite;
-  animation-delay: var(--at, 0s);
-}
-@keyframes ak-night {
-  0%,
-  100% {
-    background-color: var(--ground-4);
-    transform: scale(1);
-  }
-  7% {
-    background-color: var(--st-atendiendo);
-    transform: scale(1.6);
-  }
-  13%,
-  30% {
-    background-color: var(--st-atendiendo);
-    transform: scale(1);
-  }
-  36% {
-    background-color: var(--st-activo);
-    transform: scale(1.6);
-  }
-  42%,
-  70% {
-    background-color: var(--st-activo);
-    transform: scale(1);
-  }
-  88% {
-    background-color: var(--ground-4);
-  }
-}
-@keyframes ak-night-tu {
-  0%,
-  100% {
-    background-color: var(--ground-4);
-    transform: scale(1);
-  }
-  7% {
-    background-color: var(--st-atencion);
-    transform: scale(1.6);
-  }
-  13%,
-  48% {
-    background-color: var(--st-atencion);
-    transform: scale(1);
-  }
-  54% {
-    background-color: var(--st-activo);
-    transform: scale(1.6);
-  }
-  60%,
-  76% {
-    background-color: var(--st-activo);
-    transform: scale(1);
-  }
-  92% {
-    background-color: var(--ground-4);
-  }
-}
-
 @layer base {
   * {
     @apply border-border;
@@ -1370,12 +1332,6 @@
     opacity: 1 !important;
     transform: none !important;
   }
-  /* El tablero de la noche, quieto: lo que ya quedó resuelto. */
-  .ak-night[data-run] {
-    animation: none !important;
-    background-color: var(--st-activo);
-  }
-
   .ak-flow {
     animation: none !important;
   }

@@ -130,7 +130,7 @@ export default function LoginForm({
               <p className="text-center text-sm text-muted-foreground">
                 ¿Primera vez aquí?{" "}
                 <Link href="/register" className="inline-flex min-h-11 items-center text-primary hover:underline">
-                  Crear la cuenta inicial
+                  {saasMode ? "Prueba 7 días gratis" : "Crear la cuenta inicial"}
                 </Link>
               </p>
             </>

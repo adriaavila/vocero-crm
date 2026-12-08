@@ -224,7 +224,7 @@ export function MessengerClient() {
                   onClick={() => setSource(s)}
                   aria-pressed={source === s}
                   className={cn(
-                    "rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
+                    "rounded-[var(--chip-radius)] border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
                     source === s
                       ? "border-brand bg-brand-tint text-brand-text"
                       : "border-border-strong hover:bg-accent"

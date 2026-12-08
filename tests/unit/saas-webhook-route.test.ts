@@ -109,6 +109,25 @@ describe("POST /api/saas/billing/webhook", () => {
     expect(inTransaction).toBe(0);
   });
 
+  it("invoice.payment_failed: unpaid stays unpaid; past_due keeps its clock until paid, then restarts it", async () => {
+    const invoice = { customer: "cus_1", parent: { subscription_details: { subscription: "sub_1" } } };
+    const at = (created: number) => new Date(created * 1000).toISOString();
+
+    setBilling({ plan: "pro", status: "unpaid", customerId: "cus_1", subscriptionId: "sub_1", updatedAt: "2026-09-01T00:00:00.000Z" });
+    await send("invoice.payment_failed", invoice, 1_790_000_100);
+    expect(billing()).toMatchObject({ status: "unpaid", pastDueSince: null });
+
+    setBilling({ plan: "pro", status: "active", customerId: "cus_1", subscriptionId: "sub_1", updatedAt: "2026-09-01T00:00:00.000Z" });
+    await send("invoice.payment_failed", invoice, 1_790_000_100);
+    expect(billing()).toMatchObject({ status: "past_due", pastDueSince: at(1_790_000_100) });
+    await send("invoice.payment_failed", invoice, 1_790_090_000);
+    expect(billing().pastDueSince).toBe(at(1_790_000_100));
+    await send("invoice.paid", invoice, 1_790_100_000);
+    expect(billing()).toMatchObject({ status: "active", pastDueSince: null });
+    await send("invoice.payment_failed", invoice, 1_790_200_000);
+    expect(billing()).toMatchObject({ status: "past_due", pastDueSince: at(1_790_200_000) });
+  });
+
   it("ignores subscription and invoice events of the detached subscription", async () => {
     setBilling({ plan: "pro", status: "active", source: "manual_2026-10-01", subscriptionId: null, detachedSubscriptionId: "sub_old", updatedAt: "2026-10-01T00:00:00.000Z" });
 
