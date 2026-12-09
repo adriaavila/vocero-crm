@@ -20,6 +20,8 @@ type WorkerState = {
   sweptAt?: number;
   /** Fork — hay un barrido de seguimientos en curso. */
   siguiendo?: boolean;
+  /** Fork — hay un barrido de lecturas de conversaciones en curso. */
+  leyendo?: boolean;
   /** Fork — hay un barrido de resúmenes diarios en curso. */
   resumiendo?: boolean;
 };
@@ -85,6 +87,17 @@ async function poll(state: WorkerState): Promise<void> {
           .catch((error) => console.error("[agent-worker] barrido de seguimientos falló:", error))
           .finally(() => {
             state.siguiendo = false;
+          });
+      }
+      // Fork — «leyó tu chat»: la ficha y el embudo se llenan aunque conteste
+      // una persona. Sin `await` (llama al modelo) e import diferido.
+      if (!state.leyendo) {
+        state.leyendo = true;
+        void import("@/server/agencia/lectura")
+          .then((m) => m.barrerLecturas())
+          .catch((error) => console.error("[agent-worker] barrido de lecturas falló:", error))
+          .finally(() => {
+            state.leyendo = false;
           });
       }
       // Fork — resumen diario al celular (19:00 local, una vez por día).

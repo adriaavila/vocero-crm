@@ -8,6 +8,7 @@ import {
   linkWhatsApp,
   motivoDeSeguimiento,
   ordenarPendientes,
+  partirFicha,
   quienHablo,
   seguimientoConfig,
   ultimos4,
@@ -230,5 +231,42 @@ describe("reglas de seguimiento", () => {
       p({ nombre: "alta-nueva", prioridad: "alta", horas_desde_ultimo: 30 }),
     ]);
     expect(out.map((x) => x.nombre)).toEqual(["espera", "alta-nueva", "alta-vieja", "baja"]);
+  });
+
+  it("a igual prioridad, primero quien pidió visitar o preguntó cómo pagar", () => {
+    const p = (o: Partial<Pendiente>): Pendiente =>
+      ({ motivo: "silencio", prioridad: null, horas_desde_ultimo: 10, nombre: "x", lectura: null, ...o }) as Pendiente;
+    const caliente = partirFicha({ lectura_intencion: "quiere_visitar", lectura_resumen: "Quiere ver la casa" }).lectura;
+    const tibio = partirFicha({ lectura_intencion: "explorando", lectura_resumen: "Pidió fotos" }).lectura;
+    const out = ordenarPendientes([
+      p({ nombre: "sin-leer", horas_desde_ultimo: 1 }),
+      p({ nombre: "tibio", lectura: tibio, horas_desde_ultimo: 2 }),
+      p({ nombre: "visita", lectura: caliente, horas_desde_ultimo: 50 }),
+      p({ nombre: "alta", prioridad: "alta", horas_desde_ultimo: 99 }),
+    ]);
+    expect(out.map((x) => x.nombre)).toEqual(["alta", "visita", "sin-leer", "tibio"]);
+  });
+
+  it("partirFicha: la nota de la lectura sale aparte y la ficha queda limpia", () => {
+    const r = partirFicha({
+      presupuesto: "80000",
+      lectura_intencion: "pide_plan_pago",
+      lectura_resumen: "Busca 3 dormitorios",
+      lectura_paso: "Llamarlo con el plan de pagos",
+      lectura_dijo: "¿se puede pagar en cuotas?",
+      lectura_al: 1764000000000,
+    });
+    expect(r.ficha).toEqual({ presupuesto: "80000" });
+    expect(r.lectura).toEqual({
+      intencion: "pide_plan_pago",
+      intencion_texto: "Pregunta cómo pagar",
+      caliente: true,
+      resumen: "Busca 3 dormitorios",
+      casa: null,
+      siguiente_paso: "Llamarlo con el plan de pagos",
+      dijo: "¿se puede pagar en cuotas?",
+    });
+    expect(partirFicha(null)).toEqual({ ficha: null, lectura: null });
+    expect(partirFicha({ zona: "Centro" })).toEqual({ ficha: { zona: "Centro" }, lectura: null });
   });
 });

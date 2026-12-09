@@ -103,6 +103,12 @@ mandárselo a Kevin como PR: lo que él acepte deja de ser un conflicto futuro.
   escritura gana, como Nea). Pie de foto, documento, ubicación y contacto
   llegan como una línea entre corchetes; lo que no se pudo oír le pide al
   agente que se lo escriban. Antes, todo mensaje sin texto se descartaba.
+- **«Leyó tu chat»** (`server/agencia/lectura.ts`, `lib/lectura.ts`): cuando
+  una conversación real lleva 10 minutos callada, el barrido la lee y deja en
+  la ficha (`lectura_*`) resumen, intención, casa, siguiente paso y la frase
+  del cliente; el lead avanza solo hacia adelante. Funciona con el agente
+  apagado y con respuestas desde el teléfono. Solo vertical inmobiliario;
+  `LECTURA_CHATS=on|off` (por defecto, encendida en Rei). No envía nada.
 - **La agenda ve el Google Calendar del dueño**
   (`server/agencia/agenda-externa.ts`): los eventos se espejan como bloqueos.
 - **La ficha mueve el embudo** (`server/agencia/ficha-pipeline.ts`).
