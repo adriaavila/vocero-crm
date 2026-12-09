@@ -164,6 +164,21 @@ async function main() {
   });
   ok("pegar una lista no pisa un cobro de la app", pegada.json?.omitidos === 1, JSON.stringify(pegada.json));
 
+  console.log("\n== Lista completa: lo que allá se borró, aquí se anula ==");
+  const p5 = { externoId: pago(5), nombre: "Papá de Lía", telefono: TEL.papa, concepto: `Mensualidad ${stamp} · Lía 2`, montoCents: 40000, venceEl: hoy, estado: "pendiente" };
+  const p6 = { ...p5, externoId: pago(6), concepto: `Mensualidad ${stamp} · Lía 3` };
+  await app("/api/cobros/externo", clave, { method: "PUT", body: JSON.stringify({ cobros: [p5, p6] }) });
+  const conError = await app("/api/cobros/externo", clave, {
+    method: "PUT",
+    body: JSON.stringify({ completo: true, cobros: [p5, { ...lista[3] }] }),
+  });
+  ok("con una fila mala no se anula nada", conError.json?.anulados === 0, JSON.stringify(conError.json));
+  const completo = await app("/api/cobros/externo", clave, { method: "PUT", body: JSON.stringify({ completo: true, cobros: [p5] }) });
+  ok("el que ya no vino queda anulado", completo.json?.anulados >= 1, JSON.stringify(completo.json));
+  const tras = (await api("/api/cobros")).json?.cobros ?? [];
+  ok("Lía 3 anulada, Lía 2 sigue pendiente", tras.find((c) => c.concepto === p6.concepto)?.estado === "anulado" && tras.find((c) => c.concepto === p5.concepto)?.estado === "pendiente");
+  ok("lo pagado no se toca", tras.find((c) => c.id === juan?.id)?.estado === "pagado");
+
   console.log("\n== Rotar la clave ==");
   const nueva = (await api("/api/cobros/clave", { method: "POST" })).json?.clave;
   const vieja = await app("/api/cobros/externo", clave);

@@ -16,7 +16,7 @@
  * marca «pagado» ni se anula a mano (`server/agencia/cobros.ts`).
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, gt, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -311,4 +311,29 @@ export async function esCobroExterno(organizationId: string, cobroId: string): P
     .where(scoped(schema.cobro.organizationId, organizationId, eq(schema.cobro.id, cobroId)))
     .limit(1);
   return Boolean(rows[0]?.externo);
+}
+
+/**
+ * Con `completo`, la app manda TODOS sus cobros abiertos: lo externo que
+ * aquí sigue pendiente o avisado y ya no vino (allá lo borraron, p. ej. al dar
+ * de baja a un alumno) se anula, para no seguir recordando algo que no existe.
+ * Devuelve cuántos anuló.
+ */
+export async function anularExternosAusentes(organizationId: string, presentes: string[]): Promise<number> {
+  if (presentes.length === 0) return 0;
+  const ahora = new Date();
+  const rows = await getDb()
+    .update(schema.cobro)
+    .set({ estado: "anulado", updatedAt: ahora })
+    .where(
+      scoped(
+        schema.cobro.organizationId,
+        organizationId,
+        isNotNull(schema.cobro.externoId),
+        inArray(schema.cobro.estado, ["pendiente", "reportado"]),
+        notInArray(schema.cobro.externoId, presentes)
+      )
+    )
+    .returning({ id: schema.cobro.id });
+  return rows.length;
 }

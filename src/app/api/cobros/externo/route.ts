@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { ESTADOS_EXTERNOS } from "@/lib/cobros";
 import {
+  anularExternosAusentes,
   autenticarClaveCobros,
   cambiosCobrosExternos,
   sincronizarCobrosExternos,
@@ -33,6 +34,11 @@ const Body = z
     cobros: z.array(Cobro).min(1).max(500),
     /** Para números locales sin código de país. Por defecto 591 (Bolivia). */
     codigoPais: z.string().regex(/^\d{1,3}$/).optional(),
+    /**
+     * true: la lista trae TODOS los cobros abiertos de la app. Lo externo
+     * pendiente que no venga se anula (allá ya no existe).
+     */
+    completo: z.boolean().default(false),
   })
   .strict();
 
@@ -52,9 +58,15 @@ export async function PUT(req: Request): Promise<Response> {
     const resultados = await sincronizarCobrosExternos(auth.organizationId, body.data.cobros, {
       codigoPais: body.data.codigoPais,
     });
+    // Solo se anula lo ausente si TODA la lista entró: con una fila con error
+    // (p. ej. un teléfono mal escrito) su cobro viejo no debe anularse.
+    const sinErrores = resultados.every((r) => r.ok);
+    const anulados =
+      body.data.completo && sinErrores ? await anularExternosAusentes(auth.organizationId, [...ids]) : 0;
     return Response.json({
       ok: resultados.filter((r) => r.ok).length,
       errores: resultados.filter((r) => !r.ok).length,
+      anulados,
       resultados,
     });
   } catch (err) {

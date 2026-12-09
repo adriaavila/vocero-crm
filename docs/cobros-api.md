@@ -64,6 +64,12 @@ Respuesta (200), una fila por cobro, en el mismo orden:
 }
 ```
 
+Con `"completo": true` la lista trae TODOS tus cobros abiertos: lo que el CRM
+tiene pendiente o avisado de tu app y ya no vino (lo borraste, p. ej. al dar
+de baja a un alumno) se anula, y `anulados` dice cuántos. Si alguna fila trae
+error, no se anula nada en esa petición. Solo cabe si tus cobros abiertos son
+500 o menos.
+
 `accion` es `creado`, `actualizado` o `sin_cambios`. Una fila mala trae
 `{ "ok": false, "error": "Teléfono inválido" }` y no frena a las demás.
 Errores de forma: 422 (campo inválido) o 400 (`externoId` repetido).
@@ -102,7 +108,8 @@ a leer enseguida con el cursor nuevo.
 
 ## Ciclo recomendado (cada 5–10 minutos)
 
-1. `PUT` con los pagos pendientes y los que cambiaron (pagados o anulados).
+1. `PUT` con `completo: true`: todos los pagos abiertos más los pagados
+   hace poco (así el CRM se entera de que se pagaron).
 2. `GET` con el cursor guardado; marca en tu app los `reportado`.
 3. Cuando alguien confirma el pago en tu app, el siguiente `PUT` lo manda
    como `pagado` y el CRM deja de recordarlo.
