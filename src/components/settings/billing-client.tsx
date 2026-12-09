@@ -90,7 +90,9 @@ export function BillingClient({
   const detail =
     kind === "paid"
       ? billing.currentPeriodEnd
-        ? `Próxima renovación: ${planDate(billing.currentPeriodEnd)}.`
+        ? billing.status === "trialing"
+          ? `Prueba gratis hasta el ${planDate(billing.currentPeriodEnd)}. Ese día se hace el primer cobro.`
+          : `Próxima renovación: ${planDate(billing.currentPeriodEnd)}.`
         : "Tu agente está habilitado."
       : kind === "trial" || kind === "trial_ending"
         ? `${planHeadline(planState)} ${
