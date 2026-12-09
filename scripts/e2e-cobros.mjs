@@ -81,7 +81,7 @@ async function entrante(tel, extra) {
 
 async function main() {
   console.log("== Setup: dueño + WhatsApp ==");
-  const email = "e2e-cobros@vocero.test";
+  const email = process.env.E2E_EMAIL ?? "e2e@vocero.test";
   const password = "password-e2e-123";
   let su = await api("/api/auth/sign-up/email", {
     method: "POST",
@@ -145,7 +145,12 @@ async function main() {
   ok("plantilla recomendada creada y enviada a Meta", creada.res.ok && Boolean(creada.json?.plantilla?.id), JSON.stringify(creada.json));
   const remota = await api(`/api/dev/wa-mock/graph/${WABA}/message_templates`);
   const enMeta = (remota.json?.data ?? []).find((t) => t.name === "recordatorio_de_pago");
-  ok("Meta la recibió como UTILITY", enMeta?.category === "UTILITY", JSON.stringify(enMeta)?.slice(0, 200));
+  const local = ((await api("/api/templates")).json?.templates ?? []).find((t) => t.id === creada.json?.plantilla?.id);
+  ok("la plantilla es de UTILIDAD", local?.category === "UTILITY", JSON.stringify(local)?.slice(0, 200));
+  // El mock guarda las plantillas en memoria: solo se ve en Meta si nació en esta corrida.
+  if (creada.json?.plantilla?.status !== "approved") {
+    ok("Meta la recibió como UTILITY", enMeta?.category === "UTILITY", JSON.stringify(enMeta)?.slice(0, 200));
+  }
 
   const outAntes = (await outbox()).length;
   // En la primera corrida la plantilla nace «en revisión»; en las siguientes

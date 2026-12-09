@@ -273,3 +273,20 @@ export const PLANTILLA_RECORDATORIO = {
     "Hola {{1}}, te recordamos el pago de {{2}} por {{3}}, con vencimiento el {{4}}. " +
     "Si ya lo pagaste, respóndenos con la foto del comprobante. Gracias.",
 } as const;
+
+/* ------------------------------------------------- cobros de otra app */
+
+/** Los estados que manda la app de origen: «reportado» solo nace aquí. */
+export const ESTADOS_EXTERNOS = ["pendiente", "pagado", "anulado"] as const;
+export type EstadoExterno = (typeof ESTADOS_EXTERNOS)[number];
+
+/**
+ * El estado de un cobro cuando la app de origen lo vuelve a mandar. La app
+ * manda (es donde se confirma el pago), con una excepción: si aquí el
+ * pagador ya avisó que pagó y allá sigue «pendiente», se conserva el aviso
+ * hasta que alguien lo confirme o lo rechace allá.
+ */
+export function fusionarEstadoExterno(actual: EstadoCobro | null, entrante: EstadoExterno): EstadoCobro {
+  if (entrante === "pendiente" && actual === "reportado") return "reportado";
+  return entrante;
+}

@@ -51,6 +51,8 @@ export type CobroVista = {
   ultimoError: string | null;
   reportadoAt: string | null;
   pagadoAt: string | null;
+  /** Viene de otra app del negocio: su pago se confirma allá. */
+  externo: boolean;
 };
 
 export type ResumenCobros = Record<EstadoCobro, { cantidad: number; montoCents: number }>;
@@ -111,6 +113,7 @@ export async function listarCobros(
     ultimoError: cobro.ultimoError,
     reportadoAt: cobro.reportadoAt?.toISOString() ?? null,
     pagadoAt: cobro.pagadoAt?.toISOString() ?? null,
+    externo: cobro.externoId !== null,
   }));
 }
 
@@ -183,7 +186,8 @@ export async function importarCobros(
       .onConflictDoUpdate({
         target: [schema.cobro.organizationId, schema.cobro.contactId, schema.cobro.concepto],
         set: { montoCents: fila.montoCents, moneda: currency, venceEl: fila.venceEl, updatedAt: ahora },
-        setWhere: eq(schema.cobro.estado, "pendiente"),
+        // Ni lo ya avisado/pagado, ni lo que manda otra app (su dueña es ella).
+        setWhere: and(eq(schema.cobro.estado, "pendiente"), isNull(schema.cobro.externoId)),
       })
       .returning({ nuevo: sql<boolean>`(xmax = 0)` });
 

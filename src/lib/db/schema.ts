@@ -1932,10 +1932,20 @@ export const cobro = pgTable(
     /** El mensaje del pagador con el aviso o la foto del comprobante. */
     reportadoMessageId: text("reportado_message_id"),
     pagadoAt: timestamp("pagado_at"),
+    /**
+     * El id del cobro en la app del negocio que lo originó (p. ej. la app de
+     * clases de Mística, vía `/api/cobros/externo`). Null si se cargó aquí.
+     * Con él, el pago se confirma en ESA app, no en el CRM.
+     */
+    externoId: text("externo_id"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("cobro_org_externo_uq")
+      .on(t.organizationId, t.externoId)
+      .where(sql`${t.externoId} is not null`),
+    index("cobro_org_updated_idx").on(t.organizationId, t.updatedAt),
     // Cargar la misma lista dos veces no duplica: el mismo pagador y concepto
     // es el mismo cobro (se actualiza monto y vencimiento si siguen pendientes).
     uniqueIndex("cobro_org_contact_concepto_uq").on(
@@ -1964,5 +1974,12 @@ export const cobroAjustes = pgTable("cobro_ajustes", {
   cadaDias: integer("cada_dias").notNull().default(3),
   /** Tope de avisos por cobro: después, decide una persona. */
   maximo: integer("maximo").notNull().default(3),
+  /**
+   * Clave de la API de cobros para OTRA app del negocio (sha256 de la clave;
+   * la clave se muestra una sola vez). Identifica al negocio por sí sola.
+   */
+  apiKeyHash: text("api_key_hash").unique(),
+  apiKeyUltimos4: text("api_key_ultimos4"),
+  apiKeyCreadaAt: timestamp("api_key_creada_at"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

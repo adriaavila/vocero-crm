@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   esAvisoDePago,
   fechaLegible,
+  fusionarEstadoExterno,
   normalizarTelefono,
   parseFecha,
   parseListaCobros,
@@ -167,5 +168,19 @@ describe("variablesRecordatorio sin nombre", () => {
     const base = { concepto: "Mensualidad", montoCents: 100, moneda: "BOB", venceEl: "2026-12-10" };
     expect(variablesRecordatorio({ ...base, nombre: "59170012345" })[0]).toBe("cliente");
     expect(variablesRecordatorio({ ...base, nombre: "  " })[0]).toBe("cliente");
+  });
+});
+
+describe("fusionarEstadoExterno", () => {
+  it("la app de origen manda", () => {
+    expect(fusionarEstadoExterno(null, "pendiente")).toBe("pendiente");
+    expect(fusionarEstadoExterno("pendiente", "pagado")).toBe("pagado");
+    expect(fusionarEstadoExterno("reportado", "pagado")).toBe("pagado");
+    expect(fusionarEstadoExterno("pagado", "pendiente")).toBe("pendiente");
+    expect(fusionarEstadoExterno("reportado", "anulado")).toBe("anulado");
+  });
+
+  it("no borra un aviso de pago que allá todavía no revisaron", () => {
+    expect(fusionarEstadoExterno("reportado", "pendiente")).toBe("reportado");
   });
 });

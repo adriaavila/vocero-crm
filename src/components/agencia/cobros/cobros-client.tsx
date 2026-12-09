@@ -34,6 +34,7 @@ type Cobro = {
   ultimoRecordatorioAt: string | null;
   ultimoError: string | null;
   reportadoAt: string | null;
+  externo: boolean;
 };
 
 type Ajustes = {
@@ -220,7 +221,10 @@ export function CobrosClient({ esDueno }: { esDueno: boolean }) {
         />
       )}
       {esDueno && mostrarAjustes && (
-        <AjustesCobros datos={datos} onGuardado={cargar} />
+        <>
+          <AjustesCobros datos={datos} onGuardado={cargar} />
+          <ConectarApp />
+        </>
       )}
 
       {datos.cobros.length === 0 ? (
@@ -255,6 +259,7 @@ export function CobrosClient({ esDueno }: { esDueno: boolean }) {
                   <td className="px-3 py-2 tabular-nums">{fechaLegible(c.venceEl)}</td>
                   <td className="px-3 py-2">
                     <Badge variant={VARIANTE[c.estado]}>{ETIQUETA[c.estado]}</Badge>
+                    {c.externo && <p className="mt-1 text-[11px] text-text-3">Desde tu app</p>}
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {c.recordatorios}
@@ -282,25 +287,31 @@ export function CobrosClient({ esDueno }: { esDueno: boolean }) {
                       )}
                       {c.estado === "reportado" && (
                         <>
-                          <Button size="sm" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "pagado")} data-testid="confirmar-pago">
-                            Confirmar pago
-                          </Button>
+                          {c.externo ? (
+                            <span className="self-center text-xs text-text-3" data-testid="confirmar-en-app">
+                              Confírmalo en tu app
+                            </span>
+                          ) : (
+                            <Button size="sm" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "pagado")} data-testid="confirmar-pago">
+                              Confirmar pago
+                            </Button>
+                          )}
                           <Button size="sm" variant="ghost" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "pendiente")}>
                             No era
                           </Button>
                         </>
                       )}
-                      {c.estado === "pendiente" && (
+                      {!c.externo && c.estado === "pendiente" && (
                         <Button size="sm" variant="ghost" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "pagado")} data-testid="marcar-pagado">
                           Pagado
                         </Button>
                       )}
-                      {(c.estado === "pendiente" || c.estado === "reportado") && (
+                      {!c.externo && (c.estado === "pendiente" || c.estado === "reportado") && (
                         <Button size="sm" variant="ghost" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "anulado")}>
                           Anular
                         </Button>
                       )}
-                      {(c.estado === "pagado" || c.estado === "anulado") && (
+                      {!c.externo && (c.estado === "pagado" || c.estado === "anulado") && (
                         <Button size="sm" variant="ghost" disabled={cargando !== null} onClick={() => void cambiarEstado(c.id, "pendiente")}>
                           Reabrir
                         </Button>
@@ -502,6 +513,81 @@ function AjustesCobros({ datos, onGuardado }: { datos: Datos; onGuardado: () => 
         <Button size="sm" disabled={ocupado || a.cadaDias < 1 || a.maximo < 1} onClick={() => void guardar()} data-testid="guardar-ajustes">
           Guardar
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * La clave con la que la otra app del negocio (p. ej. la de clases) manda
+ * sus cobros y lee los avisos de pago. Se muestra UNA vez al generarla.
+ */
+function ConectarApp() {
+  const notify = useToast();
+  const [estado, setEstado] = useState<{ ultimos4: string; creadaAt: string } | null | undefined>(undefined);
+  const [nueva, setNueva] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    void fetch("/api/cobros/clave", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { clave: null }))
+      .then((j: { clave: { ultimos4: string; creadaAt: string } | null }) => setEstado(j.clave));
+  }, []);
+
+  async function generar() {
+    if (estado && !window.confirm("La clave actual dejará de funcionar. ¿Generar una nueva?")) return;
+    setOcupado(true);
+    const res = await fetch("/api/cobros/clave", { method: "POST" });
+    setOcupado(false);
+    if (!res.ok) return notify(await leerError(res), "error");
+    const j = (await res.json()) as { clave: string; ultimos4: string };
+    setNueva(j.clave);
+    setEstado({ ultimos4: j.ultimos4, creadaAt: new Date().toISOString() });
+  }
+
+  async function revocar() {
+    if (!window.confirm("Tu app dejará de poder enviar cobros. ¿Desconectar?")) return;
+    setOcupado(true);
+    const res = await fetch("/api/cobros/clave", { method: "DELETE" });
+    setOcupado(false);
+    if (!res.ok) return notify(await leerError(res), "error");
+    setNueva(null);
+    setEstado(null);
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border bg-card p-4" data-testid="conectar-app">
+      <div>
+        <p className="text-sm font-semibold">Conectar tu app</p>
+        <p className="text-xs text-text-3">
+          Si tus alumnos y pagos viven en otra app, esa app puede mandar aquí sus cobros y leer quién avisó que pagó. El
+          pago se confirma en tu app.
+        </p>
+      </div>
+      {nueva && (
+        <div className="space-y-1 rounded-md border border-warning-soft bg-warning-tint p-3 text-xs text-warning-text">
+          <p>Cópiala ahora: no se vuelve a mostrar.</p>
+          <code className="block break-all font-mono text-[12px] text-foreground" data-testid="clave-nueva">
+            {nueva}
+          </code>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {estado === undefined ? null : estado ? (
+          <span className="text-text-3" data-testid="clave-activa">
+            Clave activa ···{estado.ultimos4}
+          </span>
+        ) : (
+          <span className="text-text-3">Sin conectar</span>
+        )}
+        <Button size="sm" variant="outline" disabled={ocupado} onClick={() => void generar()} data-testid="generar-clave">
+          {estado ? "Generar clave nueva" : "Generar clave"}
+        </Button>
+        {estado && (
+          <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => void revocar()}>
+            Desconectar
+          </Button>
+        )}
       </div>
     </div>
   );
