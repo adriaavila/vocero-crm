@@ -396,7 +396,12 @@ export function selfServeTrialEnd(
 ): number | undefined {
   if (!isSelfServeTrial(billing) || !billing.currentPeriodEnd) return undefined;
   const end = Math.floor(Date.parse(billing.currentPeriodEnd) / 1000);
-  return end * 1000 - now > 49 * 3600 * 1000 ? end : undefined;
+  const left = end * 1000 - now;
+  if (left <= 49 * 3600 * 1000) return undefined;
+  // Paga al registrarse: Stripe cuenta días enteros hacia abajo y mostraría
+  // «6 días gratis» por los segundos ya corridos. Se le dan los 7 completos.
+  const fullTrial = Math.ceil(now / 1000) + SELF_SERVE_TRIAL_DAYS * 86400 + 3600;
+  return left > (SELF_SERVE_TRIAL_DAYS * 24 - 1) * 3600 * 1000 ? Math.max(end, fullTrial) : end;
 }
 
 /**

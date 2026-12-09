@@ -83,4 +83,10 @@ describe("prueba de autoservicio (7 días, sin Stripe)", () => {
     expect(selfServeTrialEnd(billingFromMetadata(metadata(trial(DAY))), now)).toBeUndefined();
     expect(selfServeTrialEnd(billingFromMetadata(metadata(trial(-DAY))), now)).toBeUndefined();
   });
+
+  it("pagar al registrarse muestra los 7 días enteros en Stripe, no 6", () => {
+    const now = Date.now();
+    const end = selfServeTrialEnd(billingFromMetadata(metadata(trial(7 * DAY - 10_000))), now)!;
+    expect(Math.floor((end * 1000 - now) / DAY)).toBe(7);
+  });
 });
