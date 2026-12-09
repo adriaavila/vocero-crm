@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarDays,
   ChartColumn,
+  CircleHelp,
   CircleUserRound,
   Gauge,
   FlaskConical,
@@ -177,6 +178,7 @@ export function AppNav({
   saasMode = false,
   allokBrand = false,
   productLabel = "allok",
+  helpHref = null,
   saasPlan = null,
   open = false,
   onClose,
@@ -208,6 +210,8 @@ export function AppNav({
   allokBrand?: boolean;
   /** Nombre del producto para el nav ("allok" / "Rei"). Resuelto en el servidor. */
   productLabel?: string;
+  /** Soporte de la marca, resuelto en el servidor. Sin él no hay «Ayuda». */
+  helpHref?: string | null;
   saasPlan?: SaaSPlan | null;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
@@ -325,7 +329,7 @@ export function AppNav({
               />
               <span className="flex-1">{item.label}</span>
               {item.badge && unread > 0 && (
-                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-bold text-brand-fg">
+                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[var(--chip-radius)] bg-brand px-1.5 text-[10.5px] font-bold text-brand-fg">
                   {unread}
                 </span>
               )}
@@ -337,8 +341,9 @@ export function AppNav({
       <div className="flex-1" />
 
       {/* Capa de agencia: cada miembro del equipo del cliente cambia aquí su
-          nombre y su contraseña, sin pasar por la agencia. */}
-      {!saasMode && <Link href="/account" className={navItemClass(pathname.startsWith("/account"))}>
+          nombre y su contraseña, sin pasar por la agencia. En el SaaS allok
+          también: sin esto, cambiar la contraseña no tenía puerta. */}
+      {(!saasMode || allokBrand) && <Link href="/account" className={navItemClass(pathname.startsWith("/account"))}>
         <CircleUserRound
           className={cn(
             "h-[17px] w-[17px]",
@@ -348,6 +353,13 @@ export function AppNav({
         />
         Mi cuenta
       </Link>}
+
+      {helpHref && (
+        <a href={helpHref} target="_blank" rel="noopener noreferrer" className={navItemClass(false)}>
+          <CircleHelp className="h-[17px] w-[17px] text-text-3" strokeWidth={1.8} />
+          Ayuda
+        </a>
+      )}
 
       {esPropietario && !saasMode && (
       <Link href="/settings" className={navItemClass(settingsActive)}>

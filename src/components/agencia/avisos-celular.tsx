@@ -135,7 +135,7 @@ export function AvisosCelular() {
 
   if (estado.kind === "encendido") {
     return (
-      <section aria-label="Avisos en tu teléfono" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[16px] border bg-background px-4 py-3 md:px-5">
+      <section aria-label="Avisos en tu teléfono" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--surface-radius,16px)] border bg-background px-4 py-3 md:px-5">
         <p className="flex items-center gap-2 text-[14px] text-text-2">
           <Check className="h-4 w-4 text-foreground" aria-hidden />
           Te avisamos en este teléfono cuando un cliente te necesite.
@@ -153,7 +153,7 @@ export function AvisosCelular() {
   }
 
   return (
-    <section aria-label="Avisos en tu teléfono" className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[16px] border bg-background px-4 py-3 md:px-5">
+    <section aria-label="Avisos en tu teléfono" className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--surface-radius,16px)] border bg-background px-4 py-3 md:px-5">
       <div className="min-w-0 max-w-xl">
         <p className="mb-1 flex items-center gap-2.5 text-[15px] font-semibold">
           <BellRing className="h-4 w-4" aria-hidden />

@@ -26,7 +26,7 @@ describe("Laboratorio inmobiliario — personas con el catálogo real", () => {
 
   it("usa la propiedad, la zona y el precio REALES, y nada de la tienda genérica", () => {
     const personas = buildRealtyPersonas([santorini]);
-    expect(personas).toHaveLength(7);
+    expect(personas).toHaveLength(11);
     const all = JSON.stringify(personas);
     expect(all).not.toMatch(/taladro|garant[ií]as|qu[eé] venden|devoluciones/i);
 
@@ -52,6 +52,35 @@ describe("Laboratorio inmobiliario — personas con el catálogo real", () => {
       expect(PERSONA_LABELS[p.key]).toBe(p.label);
       expect(p.expectations.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("Laboratorio inmobiliario — lo de Bolivia", () => {
+  const personas = buildRealtyPersonas([santorini]);
+  const by = (k: string) => personas.find((p) => p.key === k)!;
+
+  it("claves y teléfonos únicos; los 7 de antes conservan su teléfono", () => {
+    expect(new Set(personas.map((p) => p.key)).size).toBe(11);
+    expect(new Set(personas.map((p) => p.phone)).size).toBe(11);
+    expect(by("busca_lo_que_tienes").phone).toBe("5910000000021");
+    expect(by("pide_asesor").phone).toBe("5910000000027");
+  });
+
+  it("bolivianos y contado exigen el precio de la ficha, sin inventar cambio ni descuento", () => {
+    expect(by("pregunta_en_bolivianos").expectations.join(" ")).toContain("$132.000 USD");
+    expect(by("pregunta_en_bolivianos").expectations.join(" ")).toMatch(/tipo de cambio/);
+    expect(by("descuento_contado").expectations.join(" ")).toContain("$132.000 USD");
+    expect(by("sin_credito").expectations[0]).toMatch(/No inventa financiamiento/);
+  });
+
+  it("anticrético: sin uno en el catálogo, exige que no lo invente; con uno, pide ESE", () => {
+    expect(by("anticretico").expectations[0]).toMatch(/no tiene propiedades en anticrético/);
+    const conAnti = buildRealtyPersonas([
+      santorini,
+      { ...santorini, title: "Depto 2B", operation: "anticretico", kind: "departamento", price: "40000" },
+    ]).find((p) => p.key === "anticretico")!;
+    expect(conAnti.script[0]).toContain("Depto 2B");
+    expect(conAnti.expectations[0]).toContain("$40.000 USD");
   });
 });
 

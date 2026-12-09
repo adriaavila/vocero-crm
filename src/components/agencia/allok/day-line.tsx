@@ -111,7 +111,7 @@ export function DayLine({ day, timezone, owner, productLabel = "allok" }: { day:
         <h2 className="kicker">Hoy, hora por hora</h2>
         <ul aria-hidden className="flex items-center gap-4 text-[11.5px] text-text-3">
           <li className="flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-full bg-[var(--rule)]" />
+            <span className="h-2 w-4 rounded-[var(--bar-radius)] bg-[var(--rule)]" />
             Tu equipo
           </li>
           <li className="flex items-center gap-1.5" data-state="activo">
@@ -163,7 +163,7 @@ export function DayLine({ day, timezone, owner, productLabel = "allok" }: { day:
               part && (
                 <span
                   key={`equipo-${span[0]}-${k}`}
-                  className={cn("ak-grow-x absolute bottom-[23px] h-2 rounded-full bg-[var(--rule)]", k === 1 && now !== null && "opacity-50")}
+                  className={cn("ak-grow-x absolute bottom-[23px] h-2 rounded-[var(--bar-radius)] bg-[var(--rule)]", k === 1 && now !== null && "opacity-50")}
                   style={{ left: at(part[0]), width: at(part[1] - part[0]) }}
                 />
               ),

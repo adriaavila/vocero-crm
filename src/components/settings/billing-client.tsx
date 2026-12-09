@@ -14,7 +14,7 @@ import { PLAN_CATALOG } from "@/lib/saas-plans";
 import type { SaaSBillingState, SaaSPlan } from "@/server/saas/billing";
 
 const GRID_COLS: Record<number, string> = {
-  1: "md:grid-cols-1",
+  1: "max-w-md",
   2: "md:grid-cols-2",
   3: "md:grid-cols-3",
 };
@@ -41,7 +41,6 @@ export function BillingClient({
   notice = null,
   soldPlans,
   brandName,
-  trial = true,
   portalReturn = false,
   cupones = false,
   cuponError = null,
@@ -53,8 +52,6 @@ export function BillingClient({
   soldPlans: SaaSPlan[];
   /** "Allok" / "Rei", resuelto en el servidor (`brand()` no es NEXT_PUBLIC_). */
   brandName: string;
-  /** Rei no tiene prueba gratis: nunca muestra la tarjeta ni el copy de prueba. */
-  trial?: boolean;
   /** Vuelve del portal de Stripe: espera a que el cambio llegue y recarga. */
   portalReturn?: boolean;
   /** Hay códigos de plan gratis (`SAAS_CUPONES`). */
@@ -93,7 +90,9 @@ export function BillingClient({
   const detail =
     kind === "paid"
       ? billing.currentPeriodEnd
-        ? `Próxima renovación: ${planDate(billing.currentPeriodEnd)}.`
+        ? billing.status === "trialing"
+          ? `Prueba gratis hasta el ${planDate(billing.currentPeriodEnd)}. Ese día se hace el primer cobro.`
+          : `Próxima renovación: ${planDate(billing.currentPeriodEnd)}.`
         : "Tu agente está habilitado."
       : kind === "trial" || kind === "trial_ending"
         ? `${planHeadline(planState)} ${
@@ -153,7 +152,7 @@ export function BillingClient({
         <p role="alert" className="rounded-md border border-warning-soft bg-warning-tint px-3 py-2 text-sm text-warning-text">{notice}</p>
       )}
       <div>
-        <p className="kicker">{trial ? `${brandName} SaaS` : "Tu plan"}</p>
+        <p className="kicker">Tu plan</p>
         <h1 className="page-title mt-1 text-2xl font-[700] tracking-tight">Facturación</h1>
         <p className="mt-1 text-sm text-text-2">Gestiona tu plan sin salir de Stripe. Tus conversaciones e historial se conservan aunque pauses la automatización.</p>
       </div>
@@ -221,7 +220,7 @@ export function BillingClient({
                       <p className="text-lg font-semibold">{plan.name}</p>
                       <p className="mt-1 text-2xl font-[700] tracking-tight">${plan.priceUsd}/mes</p>
                     </div>
-                    {plan.id === "pro" && <Badge variant="success">Más elegido</Badge>}
+                    {plan.id === "pro" && soldPlans.length > 1 && <Badge variant="success">Más elegido</Badge>}
                   </div>
                   <p className="mt-3 text-sm leading-6 text-text-2">{plan.tagline}</p>
                   <ul className="mt-4 space-y-2 text-sm text-text-2">

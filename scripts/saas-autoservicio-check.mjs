@@ -587,16 +587,21 @@ async function main() {
       return route.fulfill({ json: { url: "https://checkout.stripe.test/c/pay_e2e" } });
     });
     await pay.route("https://checkout.stripe.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Stripe falso</h1>" }));
-    await pay.goto(`http://${APP_HOST}/register?plan=basic`, { waitUntil: "networkidle" });
+    // allok vende solo Completo (SAAS_PLANS sin poner): el plan se muestra, no se elige.
+    await pay.goto(`http://${APP_HOST}/register?plan=pro`, { waitUntil: "networkidle" });
     await pay.getByText("Elegir mi plan ahora").click();
-    await pay.getByRole("radio", { name: /Esencial/ }).waitFor({ timeout: 10000 });
-    ok("el alta ofrece pagar desde el inicio con el plan que traía la URL", (await pay.getByRole("radio", { name: /Esencial/ }).getAttribute("aria-checked")) === "true");
+    await pay.getByText(/Completo/).first().waitFor({ timeout: 10000 });
+    const completo = pay.getByRole("radio", { name: /Completo/ });
+    const elegido = (await completo.count()) > 0
+      ? (await completo.getAttribute("aria-checked")) === "true"
+      : await pay.getByText("Completo · US$99/mes").isVisible();
+    ok("el alta ofrece pagar desde el inicio con el plan que traía la URL", elegido);
     await pay.fill("#name", `Florería Paga ${stamp}`);
     await pay.fill("#email", `paga-${stamp}@vocero.test`);
     await pay.fill("#password", "password-e2e-123");
     await pay.getByRole("button", { name: /Continuar al pago/ }).click();
     await pay.waitForURL(/checkout\.stripe\.test/, { timeout: 60000 });
-    ok("y al crear la cuenta va directo al checkout con ese plan", checkoutBody?.plan === "basic", JSON.stringify(checkoutBody));
+    ok("y al crear la cuenta va directo al checkout con ese plan", checkoutBody?.plan === "pro", JSON.stringify(checkoutBody));
 
     // Sin Stripe configurado (este entorno), elegir pagar no deja al dueño varado: sigue a la puesta en marcha («Tu negocio»).
     const payOff = await browser.newPage();

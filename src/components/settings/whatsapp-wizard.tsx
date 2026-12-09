@@ -327,7 +327,7 @@ function BridgeConnectCard({
     <Card className="overflow-hidden border-brand-soft bg-brand-tint">
       <CardHeader>
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-fg"><Sparkles className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand text-brand-fg"><Sparkles className="h-5 w-5" /></span>
           <div>
             <CardTitle>{title}</CardTitle>
             <CardDescription className="mt-1">{description}</CardDescription>
@@ -393,7 +393,7 @@ function GuidedConnectCard({
     <Card className="overflow-hidden border-brand-soft bg-brand-tint">
       <CardHeader>
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-fg"><Sparkles className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand text-brand-fg"><Sparkles className="h-5 w-5" /></span>
           <div>
             <CardTitle>Conecta tu WhatsApp</CardTitle>
             <CardDescription className="mt-1">Usas el flujo oficial de Meta. No copias nada y conservas tu WhatsApp Business cuando es compatible.</CardDescription>

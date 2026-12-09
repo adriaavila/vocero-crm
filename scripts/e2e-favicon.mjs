@@ -73,7 +73,8 @@ await json("/api/settings/branding", {
 // ALLOK_BRAND=off, la inicial del negocio. Mismo criterio que isAllokBrand().
 const ALLOK = process.env.ALLOK_SAAS_MODE === "true" || process.env.ALLOK_BRAND !== "off";
 const esGenerado = (svg, inicial) =>
-  ALLOK ? svg.includes("M33.39 47.94") : svg.includes(`>${inicial}<`);
+  // El lazo de `ALLOK_MARK.ring` (src/lib/favicon.ts), geometría v2.
+  ALLOK ? svg.includes("M47.18 33.33") : svg.includes(`>${inicial}<`);
 
 console.log("\n== Sin configurar nada, ya hay icono ==");
 let res = await api("/api/branding/favicon");

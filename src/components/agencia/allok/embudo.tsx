@@ -128,7 +128,14 @@ export function FunnelStrip({ stages, leads }: { stages: StageDto[]; leads: { st
       .sort((a, b) => a.position - b.position)
       .map((s) => ({ id: s.id, name: s.name, kind: s.kind, count: leads.filter((l) => l.stageId === s.id).length })),
   );
-  if (f.total === 0) return null;
+  // Sin leads todavía no hay embudo que dibujar: el tablero vacío se explica en una línea.
+  if (f.total === 0) {
+    return (
+      <p className="border-b px-4 py-2.5 text-xs text-text-3 sm:px-6">
+        Aquí aparecen tus ventas en curso: cuando el agente o una persona mueva una conversación a Ventas, la verás en su etapa.
+      </p>
+    );
+  }
 
   return (
     <section aria-label="Embudo de ventas" className="relative flex snap-x items-stretch overflow-x-auto border-b px-4 py-3 sm:px-6">
@@ -158,10 +165,10 @@ export function FunnelStrip({ stages, leads }: { stages: StageDto[]; leads: { st
               <span className="font-mono text-[19px] font-semibold leading-tight tabular-nums">{s.reached}</span>
               <span className="text-[11.5px] text-text-3">llegaron</span>
             </span>
-            <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-[var(--ground-3)]">
+            <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-[var(--bar-radius)] bg-[var(--ground-3)]">
               <span
                 data-state={s.won ? "activo" : undefined}
-                className={cn("ak-grow-x block h-full rounded-full", s.won ? "bg-[var(--st)]" : "bg-foreground")}
+                className={cn("ak-grow-x block h-full rounded-[var(--bar-radius)]", s.won ? "bg-[var(--st)]" : "bg-foreground")}
                 style={{ width: `${Math.max(s.share * 100, 4)}%`, transformOrigin: "0 50%", "--i": i } as React.CSSProperties}
               />
             </span>

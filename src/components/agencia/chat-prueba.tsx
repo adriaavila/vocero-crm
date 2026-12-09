@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * WhatsApp (ver `server/agencia/chat-prueba.ts`).
  */
 
-type Line = { id: string; from: "cliente" | "agente"; text: string };
+type Line = { id: string; from: "cliente" | "agente"; text: string; imageAssetId?: string };
 type Chat = { lines: Line[]; handoff: string | null };
 
 const SUGGESTIONS = ["Hola, ¿qué precios tienen?", "¿Dónde están ubicados?", "Quiero hablar con una persona"];
@@ -98,7 +98,7 @@ export function ChatPrueba() {
                 key={s}
                 type="button"
                 onClick={() => void send(s)}
-                className="min-h-11 rounded-full border border-border-strong bg-background px-3 text-sm text-text-2 hover:border-foreground"
+                className="min-h-11 rounded-[var(--chip-radius)] border border-border-strong bg-background px-3 text-sm text-text-2 hover:border-foreground"
               >
                 {s}
               </button>
@@ -106,7 +106,7 @@ export function ChatPrueba() {
           </div>
         )}
         {chat.lines.map((line) => (
-          <Bubble key={line.id} from={line.from} text={line.text} />
+          <Bubble key={line.id} from={line.from} text={line.text} imageAssetId={line.imageAssetId} />
         ))}
         {pending && (
           <>
@@ -157,7 +157,7 @@ export function ChatPrueba() {
   );
 }
 
-function Bubble({ from, text }: { from: Line["from"]; text: string }) {
+function Bubble({ from, text, imageAssetId }: { from: Line["from"]; text: string; imageAssetId?: string }) {
   const mine = from === "cliente";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
@@ -168,7 +168,15 @@ function Bubble({ from, text }: { from: Line["from"]; text: string }) {
         )}
       >
         <span className="sr-only">{mine ? "Tú: " : "Tu agente: "}</span>
-        {text}
+        {imageAssetId ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/media/${imageAssetId}`} alt={text} className="max-h-64 rounded-lg" />
+            <span className="mt-1 block text-xs text-muted-foreground">Imagen: {text}</span>
+          </>
+        ) : (
+          text
+        )}
       </p>
     </div>
   );

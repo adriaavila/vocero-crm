@@ -106,6 +106,13 @@ mandárselo a Kevin como PR: lo que él acepte deja de ser un conflicto futuro.
 - **La agenda ve el Google Calendar del dueño**
   (`server/agencia/agenda-externa.ts`): los eventos se espejan como bloqueos.
 - **La ficha mueve el embudo** (`server/agencia/ficha-pipeline.ts`).
+- **Seguimiento de solo lectura para un asistente externo**
+  (`server/agencia/seguimiento-mcp.ts`, `/api/seguimiento/mcp`): un MCP con
+  clave propia (`SEGUIMIENTO_MCP_KEY`) atada a una organización
+  (`SEGUIMIENTO_MCP_ORG`) para que un asistente como Hermes arme la lista de
+  seguimiento del día. Solo lee, nunca envía; teléfonos con los últimos 4
+  dígitos y el completo solo dentro de `wa_link` (wa.me); apagado (404) sin
+  las variables. Ver docs/seguimiento-mcp.md.
 - **Controles de piloto**: mensajes de activación, allowlist de números,
   proveedor de IA por organización, prueba real por WhatsApp (WAHA).
 

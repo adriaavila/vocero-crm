@@ -47,6 +47,15 @@ describe("guardarraíl: la ficha nunca se escribe sin organización", () => {
     expect(cuerpo).toContain("schema.contact.organizationId");
   });
 
+  it("`clearFicha` (Laboratorio) también filtra por organización con `scoped`", () => {
+    const desde = puerta.indexOf("export async function clearFicha");
+    expect(desde).toBeGreaterThan(-1);
+    const cuerpo = puerta.slice(desde, puerta.indexOf("\n}\n", desde));
+    expect(cuerpo.slice(0, 200)).toContain("organizationId");
+    expect(cuerpo).toContain("scoped(");
+    expect(cuerpo).toContain("schema.contact.organizationId");
+  });
+
   it("nadie más escribe `contact.ficha` por su cuenta", () => {
     const culpables: string[] = [];
     for (const file of archivosTs(SRC)) {

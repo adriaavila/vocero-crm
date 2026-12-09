@@ -24,6 +24,10 @@ import { AllokShellBrand } from "@/components/agencia/allok/nav-head";
  * La altura usa `100dvh` (no `100vh`) porque en el navegador móvil la barra de
  * direcciones se encoge al hacer scroll: con `vh` el compositor de la Bandeja
  * queda debajo del borde visible.
+ *
+ * `relative` en la raíz: sin un ancestro posicionado, los `sr-only` (absolute)
+ * de las páginas se ubican contra el documento y lo alargan; la ventana entera
+ * hace scroll, el cascarón sube y abajo queda una franja vacía.
  */
 export function AppShell({
   branding,
@@ -38,6 +42,7 @@ export function AppShell({
   systemState = null,
   allokBrand = false,
   productLabel = "allok",
+  helpHref = null,
   children,
 }: {
   branding: Branding;
@@ -59,6 +64,8 @@ export function AppShell({
   allokBrand?: boolean;
   /** Nombre del producto ("allok" / "Rei"), resuelto en el servidor. */
   productLabel?: string;
+  /** «Ayuda» de la barra lateral (soporte de la marca); null la esconde. */
+  helpHref?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -101,7 +108,7 @@ export function AppShell({
                     : productLabel;
 
   const shell = (
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className="relative flex h-dvh overflow-hidden bg-background">
       <a
         href="#main-content"
         className="sr-only fixed left-3 top-3 z-[70] rounded-md bg-background px-3 py-2 text-sm font-semibold text-foreground shadow-pop focus:not-sr-only"
@@ -128,6 +135,7 @@ export function AppShell({
         saasMode={saasMode}
         allokBrand={allokBrand}
         productLabel={productLabel}
+        helpHref={helpHref}
         saasPlan={saasPlan}
         open={navOpen}
         onClose={() => setNavOpen(false)}

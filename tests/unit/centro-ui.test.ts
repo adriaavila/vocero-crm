@@ -7,6 +7,8 @@ import { MetricasSection } from "@/components/agencia/centro/metricas";
 import { buildCards, summarize, type CandidateRow } from "@/server/agencia/prioridades";
 import type { CentroMetricas } from "@/server/agencia/centro-metricas";
 import type { LoQueTrajo } from "@/lib/lo-que-trajo";
+import type { PlanState } from "@/lib/plan-estado";
+import { PlanStrip } from "@/components/agencia/allok/control-center";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
@@ -254,5 +256,31 @@ describe("cómo va: lo que te trajo tu agente", () => {
   it("sin agenda y sin ventas no se dibuja", () => {
     expect(html(trajo({ agenda: false, citas: 0 }))).not.toContain("Lo que te trajo tu agente");
     expect(html(null)).not.toContain("Lo que te trajo tu agente");
+  });
+});
+
+describe("la línea del plan", () => {
+  const plan = (over: Partial<PlanState>): PlanState => ({
+    kind: "paid", agentAllowed: true, plan: "pro", endsAt: null, hasSubscription: true, replies: null, daysLeft: null, ...over,
+  });
+  const strip = (p: PlanState, owner = true) =>
+    renderToStaticMarkup(createElement(PlanStrip, { plan: p, timezone: "America/La_Paz", owner }));
+
+  it("en la gracia de un cobro fallido avisa, dice hasta cuándo y lleva a actualizar el pago", () => {
+    const html = strip(plan({ kind: "payment_failed", endsAt: "2026-12-15T15:00:00.000Z" }));
+    expect(html).toContain("Pago pendiente");
+    expect(html).toMatch(/sigue contestando hasta el/);
+    expect(html).toContain("Actualizar pago");
+    expect(strip(plan({ kind: "payment_failed", endsAt: "2026-12-15T15:00:00.000Z" }), false)).not.toContain("Actualizar pago");
+  });
+
+  it("sin gracia (el agente ya se pausó) o al día, no se dibuja: lo dice el estado de arriba", () => {
+    expect(strip(plan({ kind: "payment_failed", agentAllowed: false }))).toBe("");
+    expect(strip(plan({ kind: "paid" }))).toBe("");
+  });
+
+  it("la prueba y el plan por cancelarse conservan su botón", () => {
+    expect(strip(plan({ kind: "trial", daysLeft: 5, hasSubscription: false }))).toContain("Elegir plan");
+    expect(strip(plan({ kind: "cancelling", endsAt: "2026-12-20T15:00:00.000Z", daysLeft: 12 }))).toContain("Gestionar plan");
   });
 });

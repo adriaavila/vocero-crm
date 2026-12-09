@@ -25,6 +25,7 @@ export const POST = withOwner<[Request]>(async (session, request: Request) => {
   const portal = await stripe.billingPortal.sessions.create({
     customer: billing.customerId,
     ...(configuration ? { configuration } : {}),
+    locale: "es",
     // Vuelve a Facturación: ahí se ve el cambio (plan, cancelación, pago).
     return_url: `${returnOrigin}/settings/billing?billing=portal`,
   });

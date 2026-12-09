@@ -55,16 +55,12 @@ export const DEFAULT_BRANDING: Branding = {
 };
 
 /**
- * El default de la superficie allok SaaS (`ALLOK_SAAS_MODE`): Tinta.
- *
- * La marca allok es casi monocromática — el color que queda es el que
- * significa algo (verde = all ok, azul = trabajando, ámbar = te toca). Un
- * acento de color en cada botón competiría con el estado, así que la acción
- * principal va en tinta sobre Cloud y en Cloud sobre tinta, como en allok.fun.
- * Solo se aplica en modo SaaS (ver `server/branding`): una instancia Vocero
- * conserva su azul.
+ * El acento del SaaS allok: Electric Blue, la acción principal del sistema de
+ * allok.fun (v2, «De problema a sistema»). El estado sigue con sus colores
+ * propios; el azul nunca es un estado. Solo se aplica en modo SaaS (ver
+ * `server/branding`): una instancia Vocero conserva su azul.
  */
-export const SAAS_BRANDING: Branding = { ...DEFAULT_BRANDING, accent: "#0b0d0e" };
+export const SAAS_BRANDING: Branding = { ...DEFAULT_BRANDING, accent: "#315cff" };
 
 /**
  * Presets: valores exactos, no derivados.

@@ -39,6 +39,7 @@ Thumbs.db
 .claude/settings.local.json
 .playwright-mcp/
 .tmp-seed-demo.mjs
+.tmp-seed-preventa.mjs
 .dev-media/
 
 # --- Salidas de herramientas locales (capturas, trazas) ---

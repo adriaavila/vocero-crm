@@ -281,6 +281,8 @@ async function prepareSend(
 }
 
 async function persistOutbound(input: {
+  /** Id fijo (envío idempotente de un cerebro externo); si falta, uno nuevo. */
+  id?: string;
   organizationId: string;
   conversationId: string;
   waMessageId: string | null;
@@ -306,7 +308,7 @@ async function persistOutbound(input: {
   const inserted = await db
     .insert(schema.message)
     .values({
-      id: newId("message"),
+      id: input.id ?? newId("message"),
       organizationId: input.organizationId,
       conversationId: input.conversationId,
       waMessageId: input.waMessageId,
@@ -575,11 +577,24 @@ export async function sendMediaMessage(input: {
   file: { data: Buffer; mimeType: string; fileName?: string };
   caption?: string;
   senderUserId?: string;
+  /**
+   * Fork — el agente manda un material (`server/agencia/materiales.ts`): pasa
+   * por el gate de una respuesta automática (IA en pausa → `ai_disabled`) y
+   * queda marcado como IA. Si falla, NO se persiste `failed` (mismo
+   * invariante que el texto de Nea: cero salientes de IA fallidos).
+   */
+  aiGenerated?: boolean;
+  /** Fork — id fijo del mensaje (dispatch v2: `neaMessageId`). */
+  messageId?: string;
 }): Promise<SendResult> {
   // Validación previa (FR-007): tipo y tamaño antes de tocar disco o red.
   const kind = validateOutgoing(input.file.mimeType, input.file.data.byteLength);
 
-  const target = await prepareSend(input.conversationId, input.organizationId);
+  const target = await prepareSend(
+    input.conversationId,
+    input.organizationId,
+    input.aiGenerated
+  );
   const { credentials, recipient } = target;
   const sendCaps = capabilitiesFor(target.conversation.channel);
   if (!sendCaps.outboundMedia) {
@@ -632,13 +647,15 @@ export async function sendMediaMessage(input: {
     });
 
     const messageId = await persistOutbound({
+      id: input.messageId,
       organizationId: input.organizationId,
       conversationId: input.conversationId,
       waMessageId,
       type: kind,
       text: null,
       status: "pending",
-      origin: "operator",
+      aiGenerated: input.aiGenerated,
+      origin: input.aiGenerated ? "ai" : "operator",
       mediaAssetId: assetId,
       media: asset,
       senderUserId: input.senderUserId,
@@ -661,6 +678,9 @@ export async function sendMediaMessage(input: {
         "No se pudo subir el adjunto a WhatsApp"
       );
     }
+    // Fork — un material del agente que falla no deja saliente de IA
+    // `failed`: quien llama decide (el cerebro reintenta o sigue sin él).
+    if (input.aiGenerated) throw sendErr;
     // El contenido NO se pierde: mensaje failed con el asset ya en disco.
     sendErr.messageId = await persistOutbound({
       organizationId: input.organizationId,

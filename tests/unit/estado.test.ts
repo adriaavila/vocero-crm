@@ -80,6 +80,14 @@ describe("estado del negocio", () => {
     expect(systemState({ ...ok, waiting: 1 }).reason).toBe("1 conversación espera por ti.");
   });
 
+  it("cobro fallido en gracia: avisa con el agente contestando, después de quien espera", () => {
+    const grace = { ...ok, plan: "payment_failed" as const };
+    expect(systemState(grace)).toMatchObject({ state: "atencion", href: "/settings/billing" });
+    expect(systemState(grace).reason).toMatch(/actualiza el pago antes de que .+ se pause/);
+    expect(systemState({ ...grace, waiting: 1 }).href).toBe("/inbox");
+    expect(systemState({ ...grace, owner: false }).href).toBeNull();
+  });
+
   it("agente apagado y nadie esperando: pausado", () => {
     expect(systemState({ ...ok, agentOn: false, working: 4 })).toMatchObject({ state: "pausado", href: "/agent#activar" });
   });

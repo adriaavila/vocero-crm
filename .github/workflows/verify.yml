@@ -13,6 +13,7 @@ name: E2E
 # correrlo también por su push gastaba el doble de minutos de Actions (en
 # octubre de 2026 se acabó el cupo del mes y dejaron de correr todos).
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:

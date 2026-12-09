@@ -13,8 +13,10 @@ import { brand } from "@/lib/brand";
 import { isAllokBrand, isAllokSaaSMode, isKnownAllokHost, tenantSlugFromHost } from "@/lib/tenant-host";
 import { resolveOrganizationIdForHost } from "@/server/auth/on-signup";
 import { getOrganizationBilling } from "@/server/saas/billing";
+import { planInForce } from "@/lib/plan-estado";
 // Capa de agencia: el estado de la operación (el punto de all ● k).
 import { getSystemState } from "@/server/agencia/estado";
+import { appHelpUrl } from "@/components/agencia/allok/setup-contact";
 
 export default async function AppLayout({
   children,
@@ -66,10 +68,11 @@ export default async function AppLayout({
       agenda={agendaEnabled()}
       realty={realty}
       saasMode={saasMode}
-      saasPlan={billing?.status === "active" || billing?.status === "trialing" ? billing.plan : null}
+      saasPlan={billing && planInForce(billing) ? billing.plan : null}
       systemState={systemState}
       allokBrand={allokBrand}
       productLabel={brand().name}
+      helpHref={saasMode && allokBrand ? appHelpUrl() : null}
     >
       <ToastProvider>{children}</ToastProvider>
     </AppShell>

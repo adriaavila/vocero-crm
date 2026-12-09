@@ -1,5 +1,5 @@
 {
-  "id": "72ce16df-9539-4fff-a00a-35b259e6ff44",
+  "id": "a3b59e4c-6be3-4b59-b53b-0b8b7b1a1b3f",
   "prevId": "ccd8c042-fe9e-4dc8-a32c-9ed1620515df",
   "version": "7",
   "dialect": "postgresql",
@@ -825,6 +825,125 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.agent_material": {
+      "name": "agent_material",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_asset_id": {
+          "name": "media_asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "when_to_send": {
+          "name": "when_to_send",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caption": {
+          "name": "caption",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agent_material_org_idx": {
+          "name": "agent_material_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_material_organization_id_organization_id_fk": {
+          "name": "agent_material_organization_id_organization_id_fk",
+          "tableFrom": "agent_material",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_material_media_asset_id_media_asset_id_fk": {
+          "name": "agent_material_media_asset_id_media_asset_id_fk",
+          "tableFrom": "agent_material",
+          "tableTo": "media_asset",
+          "columnsFrom": [
+            "media_asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.agent_profile": {
       "name": "agent_profile",
       "schema": "",
@@ -902,12 +1021,6 @@
         },
         "handoff_resume_hours": {
           "name": "handoff_resume_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "backup_minutes": {
-          "name": "backup_minutes",
           "type": "integer",
           "primaryKey": false,
           "notNull": false

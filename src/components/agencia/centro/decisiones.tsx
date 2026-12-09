@@ -212,14 +212,14 @@ export function DecisionesClient({
               <ArrowLeft className="h-4 w-4" aria-hidden /> Solo esta conversación · ver todas
             </Link>
           ) : (
-          <nav aria-label="Filtro" className="inline-flex rounded-[10px] border bg-background p-0.5">
+          <nav aria-label="Filtro" className="inline-flex rounded-[var(--control-radius,10px)] border bg-background p-0.5">
             {DECISION_FILTERS.map((f) => (
               <Link
                 key={f}
                 href={href(f)}
                 aria-current={f === filter ? "true" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-[8px] px-3.5 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9",
+                  "inline-flex min-h-11 items-center rounded-[var(--control-radius,8px)] px-3.5 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9",
                   f === filter ? "bg-foreground text-background" : "text-text-2 hover:text-foreground",
                 )}
               >
@@ -473,7 +473,7 @@ function DecisionRow({
                 onCloseNote();
               }
             }}
-            className="h-11 flex-1 rounded-[10px] border border-input bg-background px-3 text-[15px] placeholder:text-text-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
+            className="h-11 flex-1 rounded-[var(--control-radius,10px)] border border-input bg-background px-3 text-[15px] placeholder:text-text-3 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
           />
           <button type="submit" className={cn(btn, "border-transparent bg-primary text-primary-foreground")}>
             Guardar nota

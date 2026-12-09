@@ -250,8 +250,15 @@
     {
       "idx": 9023,
       "version": "7",
-      "when": 1794845630442,
-      "tag": "9023_condemned_human_cannonball",
+      "when": 1796305413760,
+      "tag": "9023_panoramic_jack_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 9024,
+      "version": "7",
+      "when": 1796829017477,
+      "tag": "9024_minor_meteorite",
       "breakpoints": true
     }
   ]

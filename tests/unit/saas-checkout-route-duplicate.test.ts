@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const stripe = {
   subscriptions: { list: vi.fn() },
-  customers: { create: vi.fn() },
+  customers: { create: vi.fn(), retrieve: vi.fn(), update: vi.fn() },
   checkout: { sessions: { create: vi.fn() } },
 };
 const billingRow = { customerId: "cus_1" as string | null };
@@ -22,6 +22,7 @@ vi.mock("@/server/saas/billing", async (importOriginal) => ({
     currentPeriodEnd: null, cancelAtPeriodEnd: false, updatedAt: null, source: null, grantedBy: null,
     grantedAt: null, detachedSubscriptionId: null,
   }),
+  getUserEmail: async () => "dueno@taller.test",
   saveOrganizationBilling: vi.fn(async () => ({})),
 }));
 
@@ -42,6 +43,8 @@ describe("POST /api/saas/billing/checkout with a Stripe customer that already su
     vi.stubEnv("SAAS_PLANS", "basic,pro");
     billingRow.customerId = "cus_1";
     stripe.subscriptions.list.mockReset();
+    stripe.customers.retrieve.mockReset().mockResolvedValue({ id: "cus_1", email: "x@y.test" });
+    stripe.customers.update.mockReset();
     stripe.checkout.sessions.create.mockReset().mockResolvedValue({ url: "https://checkout.test/s" });
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -62,6 +65,29 @@ describe("POST /api/saas/billing/checkout with a Stripe customer that already su
     const response = await post();
     expect(response.status).toBe(200);
     expect(stripe.checkout.sessions.create).toHaveBeenCalledOnce();
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[0]).toMatchObject({
+      customer: "cus_1", locale: "es", tax_id_collection: { enabled: true },
+      customer_update: { name: "auto", address: "auto" },
+    });
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[0]).not.toHaveProperty("customer_email");
+  });
+
+  it("adds the owner's email to an existing customer that has none", async () => {
+    stripe.subscriptions.list.mockResolvedValue({ data: [] });
+    stripe.customers.retrieve.mockResolvedValue({ id: "cus_1", email: null });
+    await post();
+    expect(stripe.customers.update).toHaveBeenCalledWith("cus_1", { email: "dueno@taller.test" });
+  });
+
+  it("creates a new customer when the stored one was deleted in Stripe", async () => {
+    stripe.subscriptions.list.mockResolvedValue({ data: [] });
+    stripe.customers.retrieve.mockResolvedValue({ id: "cus_1", deleted: true });
+    stripe.customers.create.mockReset().mockResolvedValue({ id: "cus_new" });
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(stripe.customers.update).not.toHaveBeenCalled();
+    expect(stripe.customers.create).toHaveBeenCalledOnce();
+    expect(stripe.checkout.sessions.create.mock.calls[0]?.[0]).toMatchObject({ customer: "cus_new" });
   });
 
   it("does not ask Stripe for subscriptions when the org has no customer yet", async () => {
@@ -69,6 +95,7 @@ describe("POST /api/saas/billing/checkout with a Stripe customer that already su
     stripe.customers.create.mockResolvedValue({ id: "cus_new" });
     const response = await post();
     expect(response.status).toBe(200);
+    expect(stripe.customers.create).toHaveBeenCalledWith(expect.objectContaining({ email: "dueno@taller.test", name: "Taller" }));
     expect(stripe.subscriptions.list).not.toHaveBeenCalled();
   });
 });

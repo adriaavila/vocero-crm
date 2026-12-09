@@ -1853,3 +1853,35 @@ export const metaSolicitud = pgTable(
   },
   (t) => [uniqueIndex("meta_solicitud_codigo_uq").on(t.codigo)]
 );
+
+/**
+ * Fork — materiales que el agente puede MANDAR por WhatsApp (la imagen de la
+ * oferta del mes, un folleto en PDF…). El dueño los sube en «Tu agente» con
+ * un título y cuándo mandarlo; el cerebro los recibe en el perfil
+ * (`materials`) y los manda con `POST /api/bot/materials/send`. El binario
+ * vive en un `media_asset` propio (disco bajo `MEDIA_DIR`, igual que los
+ * adjuntos): esta tabla solo guarda lo que el agente necesita para decidir.
+ * Ver `server/agencia/materiales.ts`.
+ */
+export const agentMaterial = pgTable(
+  "agent_material",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    mediaAssetId: text("media_asset_id")
+      .notNull()
+      .references(() => mediaAsset.id, { onDelete: "cascade" }),
+    /** Cómo lo nombra el dueño y el agente: «Oferta de diciembre». */
+    title: text("title").notNull(),
+    /** Cuándo mandarlo, en palabras del dueño: «si preguntan por la preventa». */
+    whenToSend: text("when_to_send").notNull(),
+    /** Texto que acompaña la imagen en WhatsApp (opcional). */
+    caption: text("caption"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("agent_material_org_idx").on(t.organizationId, t.createdAt)]
+);
