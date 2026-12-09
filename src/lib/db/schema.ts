@@ -1885,3 +1885,84 @@ export const agentMaterial = pgTable(
   },
   (t) => [index("agent_material_org_idx").on(t.organizationId, t.createdAt)]
 );
+
+/* ============================================================
+ * Fork — Cobros de mensualidades (recordatorio de pago)
+ *
+ * Un cobro es lo que UN pagador le debe al negocio por UN concepto
+ * («Mensualidad diciembre»). El negocio los carga en lote; el CRM le manda al
+ * pagador un recordatorio con una plantilla de UTILIDAD desde el número del
+ * propio negocio (nunca «cobranza» de un tercero: lo prohíbe WhatsApp), el
+ * pagador puede responder «ya pagué» con la foto del comprobante y el cobro
+ * queda «reportado» hasta que una persona lo confirma. Detrás de la bandera
+ * `COBROS` (server/agencia/cobros-flag.ts).
+ * ============================================================ */
+
+export const cobro = pgTable(
+  "cobro",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: text("contact_id")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    /** Lo que se cobra, en palabras del negocio: «Mensualidad diciembre». */
+    concepto: text("concepto").notNull(),
+    /** Centavos enteros, como todo el dinero del CRM (lib/money.ts). */
+    montoCents: integer("monto_cents").notNull(),
+    /** La moneda del negocio al cargarlo: un cobro no cambia de moneda. */
+    moneda: text("moneda").notNull(),
+    venceEl: date("vence_el", { mode: "string" }).notNull(),
+    /**
+     * pendiente → (el pagador avisa) reportado → (una persona confirma) pagado.
+     * «reportado» nunca es «pagado»: una foto no es plata en la cuenta.
+     */
+    estado: text("estado", {
+      enum: ["pendiente", "reportado", "pagado", "anulado"],
+    })
+      .notNull()
+      .default("pendiente"),
+    recordatorios: integer("recordatorios").notNull().default(0),
+    ultimoRecordatorioAt: timestamp("ultimo_recordatorio_at"),
+    /** Por qué falló el último envío (sin plantilla, sin número…); null si salió. */
+    ultimoError: text("ultimo_error"),
+    reportadoAt: timestamp("reportado_at"),
+    /** El mensaje del pagador con el aviso o la foto del comprobante. */
+    reportadoMessageId: text("reportado_message_id"),
+    pagadoAt: timestamp("pagado_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Cargar la misma lista dos veces no duplica: el mismo pagador y concepto
+    // es el mismo cobro (se actualiza monto y vencimiento si siguen pendientes).
+    uniqueIndex("cobro_org_contact_concepto_uq").on(
+      t.organizationId,
+      t.contactId,
+      t.concepto
+    ),
+    index("cobro_org_estado_idx").on(t.organizationId, t.estado, t.venceEl),
+    index("cobro_contact_idx").on(t.contactId),
+  ]
+);
+
+export const cobroAjustes = pgTable("cobro_ajustes", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  /** La plantilla de utilidad aprobada que se manda: {{1}} nombre, {{2}} concepto, {{3}} monto, {{4}} vencimiento. */
+  templateId: text("template_id").references(() => template.id, {
+    onDelete: "set null",
+  }),
+  /** Recordatorios automáticos. Apagado: solo salen cuando una persona aprieta «Recordar». */
+  automatico: boolean("automatico").notNull().default(false),
+  /** Primer aviso: cuántos días ANTES del vencimiento (0 = el mismo día). */
+  diasAntes: integer("dias_antes").notNull().default(1),
+  /** Días entre un aviso y el siguiente mientras siga pendiente. */
+  cadaDias: integer("cada_dias").notNull().default(3),
+  /** Tope de avisos por cobro: después, decide una persona. */
+  maximo: integer("maximo").notNull().default(3),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

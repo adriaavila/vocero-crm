@@ -18,6 +18,7 @@ import {
   Sparkles,
   Users,
   X,
+  Wallet,
 } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -147,6 +148,13 @@ const AGENDA_ITEM: NavItem = {
   icon: CalendarDays,
 };
 
+/** Fork — Cobros: existe solo con la bandera `COBROS` de la instancia. */
+const COBROS_ITEM: NavItem = {
+  href: "/cobros",
+  label: "Cobros",
+  icon: Wallet,
+};
+
 /** Vertical inmobiliario (parte 1) — solo en una instancia SIN `saasMode`. */
 const PROPERTIES_ITEM: NavItem = {
   href: "/properties",
@@ -174,6 +182,7 @@ export function AppNav({
   theme,
   commit,
   agenda = false,
+  cobros = false,
   realty = false,
   saasMode = false,
   allokBrand = false,
@@ -198,6 +207,8 @@ export function AppNav({
    * todavía debe ver la entrada igual.
    */
   agenda?: boolean;
+  /** Fork — ¿esta instancia tiene Cobros (bandera `COBROS`)? */
+  cobros?: boolean;
   /**
    * Vertical inmobiliario (parte 1) — ¿esta ORGANIZACIÓN tiene el vertical
    * activo? A diferencia de `agenda` (bandera de instancia), viene de
@@ -254,13 +265,18 @@ export function AppNav({
   // Citas va después de Pipeline: es el paso siguiente de un trato, no una
   // sección aparte.
   const esPropietario = role === "owner";
-  const sourceNav = saasMode
+  const allokNav = saasMode
     ? buildAllokNav(planMeetsTier(saasPlan, "pro"), agenda, realty, productLabel)
     : NAV;
+  // Fork — Cobros va justo después de Conversaciones en el nav allok; en el
+  // legacy entra con los demás extras.
+  const sourceNav =
+    saasMode && cobros ? [...allokNav.slice(0, 2), COBROS_ITEM, ...allokNav.slice(2)] : allokNav;
   // Legacy (sin saasMode): Citas y Propiedades se insertan a mano en el mismo
   // lugar (justo después de Bandeja) en vez de vivir en `ALLOK_PRO_NAV`, que
   // solo aplica al nav allok.
   const legacyExtras = [
+    ...(cobros ? [COBROS_ITEM] : []),
     ...(agenda ? [AGENDA_ITEM] : []),
     ...(realty ? [PROPERTIES_ITEM] : []),
   ];

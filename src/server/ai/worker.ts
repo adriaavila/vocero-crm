@@ -22,6 +22,8 @@ type WorkerState = {
   siguiendo?: boolean;
   /** Fork — hay un barrido de resúmenes diarios en curso. */
   resumiendo?: boolean;
+  /** Fork — hay un barrido de recordatorios de pago en curso. */
+  cobrando?: boolean;
 };
 
 const globalForWorker = globalThis as unknown as {
@@ -97,6 +99,16 @@ async function poll(state: WorkerState): Promise<void> {
           .catch((error) => console.error("[agent-worker] barrido de resúmenes falló:", error))
           .finally(() => {
             state.resumiendo = false;
+          });
+      }
+      // Fork — Cobros: recordatorios de pago automáticos (bandera COBROS).
+      if (!state.cobrando) {
+        state.cobrando = true;
+        void import("@/server/agencia/cobros")
+          .then((m) => m.barrerCobros())
+          .catch((error) => console.error("[agent-worker] barrido de cobros falló:", error))
+          .finally(() => {
+            state.cobrando = false;
           });
       }
     }

@@ -36,6 +36,7 @@ export function AppShell({
   theme,
   commit,
   agenda = false,
+  cobros = false,
   realty = false,
   saasMode = false,
   saasPlan = null,
@@ -53,6 +54,8 @@ export function AppShell({
   commit?: string;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
   agenda?: boolean;
+  /** Fork — ¿esta instancia tiene Cobros? Lo decide el servidor. */
+  cobros?: boolean;
   /** Vertical inmobiliario (parte 1) — ¿esta ORGANIZACIÓN lo tiene activo? */
   realty?: boolean;
   /** La navegación Allok reduce el CRM a las cuatro acciones principales. */
@@ -131,6 +134,7 @@ export function AppShell({
         role={role}
         theme={theme}
         agenda={agenda}
+        cobros={cobros}
         realty={realty}
         saasMode={saasMode}
         allokBrand={allokBrand}
