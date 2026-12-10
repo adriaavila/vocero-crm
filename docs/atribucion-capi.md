@@ -61,8 +61,14 @@ lo guarda con la conversación y lo enseña donde se atiende:
   vino de una publicación y no de un anuncio pagado), y aparece un filtro
   **Anuncios** en cuanto hay al menos una conversación así.
 - **Panel del contacto** y **cajón del trato** del pipeline: una tarjeta con la
-  imagen del creativo, el titular y el texto del anuncio, «Primer mensaje ·
-  fecha», «con video» si lo era, el ID del anuncio y un enlace **Ver anuncio**.
+  imagen del creativo, el titular y el texto del anuncio, «Escribió por este
+  anuncio · fecha», «con video» si lo era, el ID del anuncio y un enlace **Ver
+  anuncio**.
+- **Quien vuelve por otro anuncio** se ve con el más reciente (fork,
+  2026-12-10): una conversación de WhatsApp no se cierra, y quien llegó por
+  una campaña vieja y escribe hoy por la nueva tiene que verse con la nueva.
+  Un origen sin clic (publicación, vista previa) nunca borra un clic guardado,
+  y una reentrega atrasada no le gana a un mensaje más nuevo.
 
 Esto **no depende de la bandera**: el dato viaja dentro del webhook que la
 instancia ya recibe, no pide credenciales ni llama a nadie, y es inerte si nunca

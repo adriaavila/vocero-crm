@@ -2135,7 +2135,7 @@ async function anuncioDeOrigenChecks() {
     image_url: imagen,
     ctwa_clid: `clid-018-${RUN}-${id}`,
   });
-  const entra = (n, texto, referral, waMessageId = `wamid.e2e.018.${RUN}.${n}`) =>
+  const entra = (n, texto, referral, waMessageId = `wamid.e2e.018.${RUN}.${n}`, timestamp) =>
     api("/api/dev/wa-mock/inbound", {
       method: "POST",
       body: JSON.stringify({
@@ -2145,6 +2145,7 @@ async function anuncioDeOrigenChecks() {
         text: texto,
         waMessageId,
         ...(referral ? { referral } : {}),
+        ...(timestamp ? { timestamp } : {}),
       }),
     });
   // El webhook procesa en `after()`: la conversación existe un instante antes
@@ -2237,24 +2238,39 @@ async function anuncioDeOrigenChecks() {
     ok("sin sesión no se sirve", sinSesion.status === 401, `status=${sinSesion.status}`);
   }
 
-  /* ---------- 2 · el primer anuncio gana y nada se duplica ---------- */
+  /* ---------- 2 · gana el anuncio más reciente y nada se duplica ---------- */
   const entrantes = async () =>
     conv1
       ? ((await api(`/api/conversations/${conv1.id}/messages`)).json?.messages ?? [])
           .filter((m) => m.direction === "in").length
       : -1;
   const antes = await entrantes();
-  // Reentrega exacta del primer mensaje, como hace Meta, y un segundo mensaje
-  // de la misma persona desde OTRO anuncio.
+  // Reentrega exacta del primer mensaje, como hace Meta: no cambia nada.
   await entra(1, `Hola, vi su anuncio ${RUN}`, R1);
-  await entra(1, `Vi otro anuncio ${RUN}`, R2, `wamid.e2e.018.${RUN}.1b`);
+  await sleep(600);
+  const conv1r = await conversacionDe(1);
+  ok(
+    "la reentrega del mismo anuncio no lo cambia",
+    conv1r?.anuncio?.sourceId === R1.source_id,
+    JSON.stringify(conv1r?.anuncio)
+  );
+  // La misma persona vuelve más tarde desde OTRO anuncio (otra campaña): la
+  // bandeja tiene que decir el de hoy, no el de la primera vez.
+  const ahora = Math.floor(Date.now() / 1000);
+  await entra(1, `Vi otro anuncio ${RUN}`, R2, `wamid.e2e.018.${RUN}.1b`, ahora + 120);
   await hasta(async () => (await entrantes()) >= antes + 1);
   await sleep(600); // por si la reentrega llegara a colarse después
   const despues = await entrantes();
-  const conv1b = await conversacionDe(1);
+  let conv1b = null;
+  await hasta(async () => {
+    conv1b = await conversacionDe(1);
+    return conv1b?.anuncio?.sourceId === R2.source_id;
+  });
   ok(
-    "el segundo mensaje entra en la misma conversación y el anuncio sigue siendo el primero",
-    conv1b?.id === conv1?.id && conv1b?.anuncio?.sourceId === R1.source_id,
+    "el segundo mensaje entra en la misma conversación y el anuncio pasa a ser el más reciente",
+    conv1b?.id === conv1?.id &&
+      conv1b?.anuncio?.sourceId === R2.source_id &&
+      conv1b?.anuncio?.headline === R2.headline,
     JSON.stringify({ id: conv1b?.id, anuncio: conv1b?.anuncio })
   );
   ok(
@@ -2262,15 +2278,28 @@ async function anuncioDeOrigenChecks() {
     despues === antes + 1,
     `entrantes antes ${antes}, después ${despues} (se esperaba +1)`
   );
+  // Una reentrega ATRASADA del primer mensaje (hora de Meta anterior) no le
+  // gana al anuncio más nuevo.
+  await entra(1, `Hola, vi su anuncio ${RUN}`, R1, undefined, ahora - 60);
+  await sleep(800);
+  const conv1c = await conversacionDe(1);
+  ok(
+    "una reentrega atrasada del anuncio viejo no lo devuelve",
+    conv1c?.anuncio?.sourceId === R2.source_id,
+    JSON.stringify(conv1c?.anuncio)
+  );
 
   /* ---------- 3 · la imagen se copia una vez por anuncio ---------- */
-  await entra(3, `Otra persona, mismo anuncio ${RUN}`, { ...R1, ctwa_clid: `clid-otro-${RUN}` });
+  // La persona 1 ahora enseña R2 (sección 2): su imagen es la de R2.
+  const imagenR2 = conv1 ? await imagenDe(conv1.contact.id) : null;
+  ok("el anuncio más reciente trae su propia imagen", !!imagenR2 && imagenR2 !== imagenR1, `imagen ${imagenR2} vs ${imagenR1}`);
+  await entra(3, `Otra persona, mismo anuncio ${RUN}`, { ...R2, ctwa_clid: `clid-otro-${RUN}` });
   const conv3 = await conversacionDe(3);
   const imagen3 = conv3 ? await imagenDe(conv3.contact.id) : null;
   ok(
     "otra conversación del mismo anuncio usa la misma imagen",
-    !!imagenR1 && imagen3 === imagenR1,
-    `imagen ${imagen3} vs ${imagenR1}`
+    !!imagenR2 && imagen3 === imagenR2,
+    `imagen ${imagen3} vs ${imagenR2}`
   );
 
   /* ---------- 4 · lo que no se descarga no rompe la ingesta ---------- */

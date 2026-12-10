@@ -49,6 +49,9 @@ export function MiniaturaDeAnuncio({
  *
  * Solo lo que Meta manda en el `referral`: el nombre del anuncio, la campaña o
  * el conjunto no vienen ahí, y pedirlos exigiría la API de Marketing.
+ *
+ * Fork — si la persona volvió por otro anuncio, se enseña el más reciente
+ * (`registrarAnuncioDeOrigen`), con la fecha del mensaje que lo trajo.
  */
 export function AnuncioOrigen({ anuncio }: { anuncio: AnuncioDto }) {
   // La imagen puede no estar (caducó antes de copiarse, host no permitido) o
@@ -97,7 +100,7 @@ export function AnuncioOrigen({ anuncio }: { anuncio: AnuncioDto }) {
 
       <div className="mt-2 space-y-0.5 text-[11px] text-text-3">
         <p>
-          Primer mensaje · {fecha}
+          Escribió por este anuncio · {fecha}
           {anuncio.mediaType === "video" ? " · con video" : ""}
         </p>
         {anuncio.sourceId && (

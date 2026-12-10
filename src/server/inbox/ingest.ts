@@ -493,7 +493,7 @@ export async function ingestInboundMessage(input: {
   );
 
   // 016/018 — Si el mensaje viene de un anuncio, capturar su origen ANTES del
-  // dedup de mensaje: es idempotente por sí mismo (el primer anuncio gana) y
+  // dedup de mensaje: es idempotente por sí mismo (el mismo anuncio no cambia nada) y
   // así un reintento de Meta que llegue con el referral no lo pierde por
   // haberse cortado antes en el dedup. Siempre, desde 018: la bandeja dice de
   // qué anuncio llegó cada quien; sin la bandera ATRIBUCION se guarda sin el
@@ -507,6 +507,7 @@ export async function ingestInboundMessage(input: {
         contactId: contact.id,
         conversationId: conversation.id,
         anuncio: input.anuncio,
+        vistoEn: toDate(input.timestamp),
       });
     } catch (err) {
       console.warn(

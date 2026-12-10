@@ -69,7 +69,7 @@ repos sigan compartiendo `ad_attribution`.
 | Instagram y Messenger | D3. |
 | Tabla «Por anuncio» y gasto | El raíz no tiene pantalla de Resultados. |
 | Script de backfill de imágenes viejas | Las filas de 016 ya guardan la URL en `raw`: la reparación al abrir el contacto las cubre mientras Meta no la caduque. |
-| Contar un segundo anuncio en la misma conversación | Gana el primero, como en 016. |
+| Contar un segundo anuncio en la misma conversación | Una fila por conversación. Fork (2026-12-10): gana el más reciente (ver FR-003). |
 | Dar el anuncio a un cerebro externo (`/api/bot/*`) | Cambia un contrato publicado; cuando un cerebro lo vaya a usar. |
 
 ## User Scenarios & Testing
@@ -112,7 +112,7 @@ navegador: lista, filtro, panel y cajón del trato.
    **Then** hay un filtro «Anuncios» con su contador que deja solo esas; sin
    ninguna, el filtro no aparece.
 3. **Given** esa conversación abierta, **When** se mira el panel, **Then** hay una
-   tarjeta con la imagen del creativo, titular, texto, «Primer mensaje · fecha»,
+   tarjeta con la imagen del creativo, titular, texto, «Escribió por este anuncio · fecha»,
    «con video» si aplica, «ID <source_id>» y «Ver anuncio» (solo https). La misma
    tarjeta sale en el cajón del trato del pipeline.
 4. **Given** `ATRIBUCION` encendida y un clic con `ctwa_clid`, **When** se mira la
@@ -157,8 +157,12 @@ llegar.
   origen y guardarlo con la conversación, independientemente de `ATRIBUCION`.
 - **FR-002**: Con `ATRIBUCION` apagada MUST NOT guardarse el `ctwa_clid`, ni en
   su columna ni en `raw`.
-- **FR-003**: El primer anuncio de una conversación MUST ganar
-  (`ON CONFLICT DO NOTHING` sobre organización y conversación).
+- **FR-003**: Una conversación MUST tener a lo más un anuncio (`ON CONFLICT`
+  sobre organización y conversación). Fork (2026-12-10, enmienda): si un
+  mensaje POSTERIOR (hora de Meta) trae OTRO anuncio, gana el más reciente;
+  un origen sin `ctwa_clid` nunca reemplaza uno que lo tiene. Antes ganaba
+  siempre el primero, y quien volvía por una campaña nueva se veía en la
+  bandeja con la vieja.
 - **FR-004**: El `raw` MUST guardarse acotado (claves conocidas, cadenas
   recortadas, 8 KB máximo).
 - **FR-005**: Un fallo al guardar el anuncio MUST NOT impedir ingerir el mensaje.
