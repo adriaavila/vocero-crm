@@ -61,7 +61,7 @@ export function AdminEmbudo({ tenants }: { tenants: readonly EmbudoTenant[] }) {
   const embudo = embudoPorFuente(tenants);
   if (embudo.total.altas === 0) return null;
   return (
-    <section aria-labelledby="embudo-titulo" className="mt-6 rounded-xl border bg-background p-4 shadow-sm sm:p-5">
+    <section aria-labelledby="embudo-titulo" className="mt-6 rounded-[var(--surface-radius,0.75rem)] border bg-background p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="embudo-titulo" className="text-lg font-semibold tracking-tight">De dónde llegan y cuántos pagan</h2>
         <p className="text-xs text-text-3">

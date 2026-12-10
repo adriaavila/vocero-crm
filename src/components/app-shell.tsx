@@ -36,12 +36,14 @@ export function AppShell({
   theme,
   commit,
   agenda = false,
+  cobros = false,
   realty = false,
   saasMode = false,
   saasPlan = null,
   systemState = null,
   allokBrand = false,
   productLabel = "allok",
+  helpHref = null,
   children,
 }: {
   branding: Branding;
@@ -52,6 +54,8 @@ export function AppShell({
   commit?: string;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
   agenda?: boolean;
+  /** Fork — ¿esta instancia tiene Cobros? Lo decide el servidor. */
+  cobros?: boolean;
   /** Vertical inmobiliario (parte 1) — ¿esta ORGANIZACIÓN lo tiene activo? */
   realty?: boolean;
   /** La navegación Allok reduce el CRM a las cuatro acciones principales. */
@@ -63,6 +67,8 @@ export function AppShell({
   allokBrand?: boolean;
   /** Nombre del producto ("allok" / "Rei"), resuelto en el servidor. */
   productLabel?: string;
+  /** «Ayuda» de la barra lateral (soporte de la marca); null la esconde. */
+  helpHref?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -128,10 +134,12 @@ export function AppShell({
         role={role}
         theme={theme}
         agenda={agenda}
+        cobros={cobros}
         realty={realty}
         saasMode={saasMode}
         allokBrand={allokBrand}
         productLabel={productLabel}
+        helpHref={helpHref}
         saasPlan={saasPlan}
         open={navOpen}
         onClose={() => setNavOpen(false)}

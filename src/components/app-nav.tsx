@@ -7,6 +7,7 @@ import {
   Building2,
   CalendarDays,
   ChartColumn,
+  CircleHelp,
   CircleUserRound,
   Gauge,
   FlaskConical,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   Users,
   X,
+  Wallet,
 } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -146,6 +148,13 @@ const AGENDA_ITEM: NavItem = {
   icon: CalendarDays,
 };
 
+/** Fork — Cobros: existe solo con la bandera `COBROS` de la instancia. */
+const COBROS_ITEM: NavItem = {
+  href: "/cobros",
+  label: "Cobros",
+  icon: Wallet,
+};
+
 /** Vertical inmobiliario (parte 1) — solo en una instancia SIN `saasMode`. */
 const PROPERTIES_ITEM: NavItem = {
   href: "/properties",
@@ -173,10 +182,12 @@ export function AppNav({
   theme,
   commit,
   agenda = false,
+  cobros = false,
   realty = false,
   saasMode = false,
   allokBrand = false,
   productLabel = "allok",
+  helpHref = null,
   saasPlan = null,
   open = false,
   onClose,
@@ -196,6 +207,8 @@ export function AppNav({
    * todavía debe ver la entrada igual.
    */
   agenda?: boolean;
+  /** Fork — ¿esta instancia tiene Cobros (bandera `COBROS`)? */
+  cobros?: boolean;
   /**
    * Vertical inmobiliario (parte 1) — ¿esta ORGANIZACIÓN tiene el vertical
    * activo? A diferencia de `agenda` (bandera de instancia), viene de
@@ -208,6 +221,8 @@ export function AppNav({
   allokBrand?: boolean;
   /** Nombre del producto para el nav ("allok" / "Rei"). Resuelto en el servidor. */
   productLabel?: string;
+  /** Soporte de la marca, resuelto en el servidor. Sin él no hay «Ayuda». */
+  helpHref?: string | null;
   saasPlan?: SaaSPlan | null;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
@@ -250,13 +265,18 @@ export function AppNav({
   // Citas va después de Pipeline: es el paso siguiente de un trato, no una
   // sección aparte.
   const esPropietario = role === "owner";
-  const sourceNav = saasMode
+  const allokNav = saasMode
     ? buildAllokNav(planMeetsTier(saasPlan, "pro"), agenda, realty, productLabel)
     : NAV;
+  // Fork — Cobros va justo después de Conversaciones en el nav allok; en el
+  // legacy entra con los demás extras.
+  const sourceNav =
+    saasMode && cobros ? [...allokNav.slice(0, 2), COBROS_ITEM, ...allokNav.slice(2)] : allokNav;
   // Legacy (sin saasMode): Citas y Propiedades se insertan a mano en el mismo
   // lugar (justo después de Bandeja) en vez de vivir en `ALLOK_PRO_NAV`, que
   // solo aplica al nav allok.
   const legacyExtras = [
+    ...(cobros ? [COBROS_ITEM] : []),
     ...(agenda ? [AGENDA_ITEM] : []),
     ...(realty ? [PROPERTIES_ITEM] : []),
   ];
@@ -325,7 +345,7 @@ export function AppNav({
               />
               <span className="flex-1">{item.label}</span>
               {item.badge && unread > 0 && (
-                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-bold text-brand-fg">
+                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[var(--chip-radius)] bg-brand px-1.5 text-[10.5px] font-bold text-brand-fg">
                   {unread}
                 </span>
               )}
@@ -337,8 +357,9 @@ export function AppNav({
       <div className="flex-1" />
 
       {/* Capa de agencia: cada miembro del equipo del cliente cambia aquí su
-          nombre y su contraseña, sin pasar por la agencia. */}
-      {!saasMode && <Link href="/account" className={navItemClass(pathname.startsWith("/account"))}>
+          nombre y su contraseña, sin pasar por la agencia. En el SaaS allok
+          también: sin esto, cambiar la contraseña no tenía puerta. */}
+      {(!saasMode || allokBrand) && <Link href="/account" className={navItemClass(pathname.startsWith("/account"))}>
         <CircleUserRound
           className={cn(
             "h-[17px] w-[17px]",
@@ -348,6 +369,13 @@ export function AppNav({
         />
         Mi cuenta
       </Link>}
+
+      {helpHref && (
+        <a href={helpHref} target="_blank" rel="noopener noreferrer" className={navItemClass(false)}>
+          <CircleHelp className="h-[17px] w-[17px] text-text-3" strokeWidth={1.8} />
+          Ayuda
+        </a>
+      )}
 
       {esPropietario && !saasMode && (
       <Link href="/settings" className={navItemClass(settingsActive)}>

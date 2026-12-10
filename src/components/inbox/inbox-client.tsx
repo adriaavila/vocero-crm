@@ -63,10 +63,15 @@ function guardarEnsenados(ids: ReadonlySet<string>): void {
 export function InboxClient({
   channels,
   owner = false,
+  saasMode = false,
+  whatsappConnected = true,
 }: {
   channels: readonly Channel[];
   /** Solo el dueño edita el conocimiento: solo él ve «Enséñaselo a tu agente». */
   owner?: boolean;
+  /** En el SaaS la bandeja vacía no ofrece datos de demostración (gastarían la prueba). */
+  saasMode?: boolean;
+  whatsappConnected?: boolean;
 }) {
   const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
@@ -380,6 +385,9 @@ export function InboxClient({
         <ConversationList
           conversations={conversations}
           channels={channels}
+          saasMode={saasMode}
+          whatsappConnected={whatsappConnected}
+          owner={owner}
           selectedId={selectedId}
           onSelect={select}
           onSeeded={() => void refetchConversations()}

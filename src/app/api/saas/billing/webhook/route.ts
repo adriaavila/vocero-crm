@@ -157,9 +157,13 @@ export async function POST(request: Request) {
         return { ignored: true, stale_subscription: true };
       }
       await saveOrganizationBilling(organizationId, {
+        // Un cobro fallido sobre una suscripción ya `unpaid` la deja así: volver
+        // a past_due le abriría otra gracia de 7 días.
         status: current.status === "canceled"
           ? "canceled"
-          : event.type === "invoice.paid" ? "active" : "past_due",
+          : event.type === "invoice.paid"
+            ? "active"
+            : current.status === "unpaid" ? "unpaid" : "past_due",
         customerId: typeof invoiceData.customer === "string" ? invoiceData.customer : current.customerId,
         subscriptionId: invoiceSubscription ?? current.subscriptionId,
         updatedAt,

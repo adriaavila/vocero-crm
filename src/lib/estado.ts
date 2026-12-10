@@ -198,6 +198,14 @@ export function systemState(i: SystemInput): SystemVerdict {
       href: "/inbox",
     };
   }
+  // En la gracia de un cobro fallido el agente sigue: que se vea antes de que se pause.
+  if (i.plan === "payment_failed") {
+    return {
+      state: "atencion",
+      reason: `No pudimos cobrar tu plan: actualiza el pago antes de que ${brand().name} se pause.`,
+      href: own("/settings/billing"),
+    };
+  }
   if (!i.agentOn) {
     return { state: "pausado", reason: "El agente está apagado: contestas tú.", href: own("/agent#activar") };
   }

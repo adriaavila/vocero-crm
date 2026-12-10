@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
 import { brand } from "@/lib/brand";
-import { ALLOK_MARK, faviconInitial, REI_MARK_ACCENT } from "@/lib/favicon";
+import { ALLOK_BLUE, ALLOK_MARK, faviconInitial, REI_MARK_ACCENT } from "@/lib/favicon";
 import { fallbackBranding, getBranding } from "@/server/branding";
 import { headers } from "next/headers";
 import { isAllokBrand, isAllokSaaSMode, isLegacyAppHost } from "@/lib/tenant-host";
@@ -61,9 +61,9 @@ export default async function Image() {
           </div>
         ) : saas ? (
           <svg width={52} height={52} viewBox="0 0 64 64">
-            <rect width="64" height="64" rx="17" fill="#0b0d0e" stroke="#f7f8f8" strokeOpacity="0.15" />
+            <rect width="64" height="64" rx="15" fill="#0b0d0e" stroke="#f7f8f8" strokeOpacity="0.15" />
             <path d={ALLOK_MARK.ring} fill="none" stroke="#f7f8f8" strokeWidth={ALLOK_MARK.stroke} strokeLinecap="round" />
-            <circle cx={ALLOK_MARK.dot.cx} cy={ALLOK_MARK.dot.cy} r={ALLOK_MARK.dot.r} fill="#20e58d" />
+            <circle cx={ALLOK_MARK.dot.cx} cy={ALLOK_MARK.dot.cy} r={ALLOK_MARK.dot.r} fill={ALLOK_BLUE} />
           </svg>
         ) : (
           <div

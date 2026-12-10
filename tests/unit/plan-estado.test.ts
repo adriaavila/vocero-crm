@@ -64,6 +64,12 @@ describe("derivePlanState", () => {
     expect(state({ ...sub, status: "trialing" }).kind).toBe("paid");
     expect(state({}).kind).toBe("none");
   });
+  it("past_due dentro de la gracia deja contestar y dice hasta cuándo", () => {
+    const s = state({ subscriptionId: "sub_1", status: "past_due", pastDueSince: new Date(NOW - DAY).toISOString() });
+    expect(s).toMatchObject({ kind: "payment_failed", agentAllowed: true });
+    expect(planHeadline(s)).toContain("sigue contestando hasta el");
+    expect(state({ subscriptionId: "sub_1", status: "past_due", pastDueSince: new Date(NOW - 8 * DAY).toISOString() }).agentAllowed).toBe(false);
+  });
   it("un cobro fallido se arregla en el portal, no con un checkout nuevo", () => {
     expect(planCanCheckout(state({ source: TRIAL_SOURCE, subscriptionId: "sub_1", status: "past_due" }))).toBe(false);
     expect(planActionLabel(state({ subscriptionId: "sub_1", status: "past_due" }))).toBe("Actualizar pago");

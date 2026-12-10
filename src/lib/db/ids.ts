@@ -52,6 +52,8 @@ const prefixes = {
   metaSolicitud: "msol",
   // Fork — imágenes y documentos que el agente puede mandar (`agent_material`).
   agentMaterial: "amat",
+  // Fork — cobros de mensualidades (recordatorio de pago).
+  cobro: "cob",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

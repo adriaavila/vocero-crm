@@ -77,6 +77,18 @@ describe("Allok SaaS billing", () => {
     })).toEqual(current);
   });
 
+  it("pastDueSince: se fija al entrar a past_due, no se reinicia y se limpia al recuperar", () => {
+    const active = billingFromMetadata(JSON.stringify({ allok: { billing: {
+      plan: "pro", status: "active", updatedAt: "2026-12-01T00:00:00.000Z",
+    } } }));
+    const first = mergeBillingState(active, { status: "past_due", updatedAt: "2026-12-02T00:00:00.000Z" });
+    expect(first.pastDueSince).toBe("2026-12-02T00:00:00.000Z");
+    const retry = mergeBillingState(first, { status: "past_due", updatedAt: "2026-12-05T00:00:00.000Z" });
+    expect(retry.pastDueSince).toBe("2026-12-02T00:00:00.000Z");
+    expect(mergeBillingState(retry, { status: "active", updatedAt: "2026-12-06T00:00:00.000Z" }).pastDueSince).toBeNull();
+    expect(mergeBillingState(retry, { status: "unpaid", updatedAt: "2026-12-06T00:00:00.000Z" }).pastDueSince).toBeNull();
+  });
+
   it("acepta el primer webhook sobre el estado provisional de checkout", () => {
     const current = billingFromMetadata(JSON.stringify({ allok: { billing: {
       plan: "basic", status: "incomplete", updatedAt: "2026-09-10T10:00:00.000Z",

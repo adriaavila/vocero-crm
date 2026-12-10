@@ -30,6 +30,8 @@ export type OnboardingErrorCopy = {
   title: string;
   body: string;
   action?: { label: string; href: string };
+  /** true cuando lo normal es reintentar y `action` es solo la ayuda: reintentar va primero y lleno. */
+  retryFirst?: boolean;
   /** true cuando reintentar sin cambiar nada puede funcionar. */
   retry: boolean;
 };
@@ -55,6 +57,10 @@ function copyFor({ brandName, supportHref }: OnboardingBrand): Record<Onboarding
     cancelled: {
       title: "Falta terminar en la ventana de Meta",
       body: `Se cerró antes de tocar «Finalizar», así que tu número no llegó${brandName ? ` a ${brandName}` : " hasta aquí"}. Si tu WhatsApp Business ya dice que está conectado, desconéctalo ahí (Ajustes > Cuenta > Plataforma empresarial), espera unos minutos y vuelve a conectar.`,
+      // Quien cerró la ventana suele haberse trabado, no arrepentido: además de
+      // reintentar, que pueda pedir que lo conectemos con él.
+      ...(supportHref ? { action: { label: "Pedir ayuda por WhatsApp", href: supportHref } } : {}),
+      retryFirst: true,
       retry: true,
     },
     number_on_whatsapp: {

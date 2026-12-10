@@ -28,6 +28,7 @@ import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { maybeRunAgentTurn } from "@/server/ai/trigger";
 import { pausarPorRespuestaManual, reanudarSiVencio } from "@/server/agencia/pausa-manual";
 import { iaInicialPara } from "@/server/agencia/ia-inicial";
+import { registrarAvisoDePago } from "@/server/agencia/cobros";
 
 /** Tipos de contenido soportados; el resto se ignora sin error. */
 const SUPPORTED_TYPES = new Set([
@@ -576,6 +577,15 @@ export async function ingestInboundMessage(input: {
 
   // Un replay jamás le escribe al cliente: sin turno del agente (ni agent_job).
   if (input.replay) return;
+  // Fork — Cobros: un «ya pagué» o la foto del comprobante deja reportados
+  // los cobros que se le recordaron (server/agencia/cobros). Nunca lanza.
+  await registrarAvisoDePago({
+    organizationId,
+    contactId: contact.id,
+    messageId: message.id,
+    texto: input.text,
+    tipo: input.type,
+  });
   await maybeRunAgentTurn(conversation.id, organizationId);
 }
 

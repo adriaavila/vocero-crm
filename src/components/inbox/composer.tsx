@@ -225,7 +225,7 @@ export function Composer({
           {templates.slice(0, 4).map((t) => (
             <button
               key={t.id}
-              className="rounded-full border border-border-strong bg-background px-3 py-1 text-xs font-semibold text-text-2 transition-colors hover:border-brand hover:bg-brand-tint hover:text-brand-text"
+              className="rounded-[var(--chip-radius)] border border-border-strong bg-background px-3 py-1 text-xs font-semibold text-text-2 transition-colors hover:border-brand hover:bg-brand-tint hover:text-brand-text"
               onClick={() => {
                 const firstName = conversation.contact.name.split(" ")[0] ?? "";
                 setText(t.body.replace(/\{\{\s*1\s*\}\}/g, firstName));
@@ -291,7 +291,7 @@ export function Composer({
           <button
             onClick={() => void submitLocation()}
             disabled={sending}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg shadow-sm hover:bg-brand-hover disabled:opacity-40"
+            className="rounded-[var(--btn-radius,9999px)] bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg shadow-sm hover:bg-brand-hover disabled:opacity-40"
           >
             Enviar ubicación
           </button>
@@ -328,7 +328,7 @@ export function Composer({
           <button
             onClick={() => void submitContact()}
             disabled={sending}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg shadow-sm hover:bg-brand-hover disabled:opacity-40"
+            className="rounded-[var(--btn-radius,9999px)] bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg shadow-sm hover:bg-brand-hover disabled:opacity-40"
           >
             Enviar contacto
           </button>
@@ -343,7 +343,7 @@ export function Composer({
       )}
 
       {/* La caja de escritura en píldora, como la del mockup de la landing */}
-      <div className="flex items-end gap-2 rounded-[23px] border border-border-strong bg-background py-1.5 pl-2 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+      <div className="flex items-end gap-2 rounded-[var(--control-radius,23px)] border border-border-strong bg-background py-1.5 pl-2 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
         <input
           ref={fileRef}
           type="file"
@@ -404,7 +404,7 @@ export function Composer({
           disabled={sending || !canSubmit}
           aria-label="Enviar"
           className={cn(
-            "flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
+            "flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[var(--btn-radius,9999px)] bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
             (sending || !canSubmit) && "opacity-40"
           )}
         >

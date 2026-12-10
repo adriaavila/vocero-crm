@@ -322,7 +322,7 @@ function StageColumn({
           )}
           {stage.name}
         </span>
-        <span className="rounded-full border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-text-3">
+        <span className="rounded-[var(--chip-radius)] border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-text-3">
           {leads.length}
         </span>
       </div>

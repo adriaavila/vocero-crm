@@ -52,7 +52,7 @@ automáticos. Es lo que avisa al cliente cuando su tarjeta falla.
 |---|---|
 | `ALLOK_SAAS_STRIPE_SECRET_KEY` | `sk_live_` o `rk_live_` (nunca `_test_`) |
 | `ALLOK_SAAS_STRIPE_WEBHOOK_SECRET` | el `whsec_` del paso 1 |
-| `ALLOK_SAAS_STRIPE_BASIC_PRICE_ID` | Esencial, US$49 |
+| `ALLOK_SAAS_STRIPE_BASIC_PRICE_ID` | Esencial, US$49: no se vende (allok vende solo Completo; `SAAS_PLANS=basic,pro` lo vuelve a ofrecer), pero el portal deja bajar a él y el webhook necesita el precio para reconocerlo |
 | `ALLOK_SAAS_STRIPE_PRO_PRICE_ID` | Completo, US$99 |
 | `ALLOK_SAAS_STRIPE_INMO_PRICE_ID` | Agencia (solo si `SAAS_PLANS` la incluye) |
 | `ALLOK_SAAS_STRIPE_PORTAL_CONFIG_ID` | `bpc_…` que imprime el script (portal propio; sin ella se usa el predeterminado de la cuenta) |

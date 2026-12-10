@@ -146,6 +146,8 @@ try {
   const cuerpo = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   ok("dice que falta tocar «Finalizar»", cuerpo.includes("Se cerró antes de tocar «Finalizar»"), cuerpo);
   ok("dice dónde desconectar en WhatsApp Business", cuerpo.includes("Ajustes > Cuenta > Plataforma empresarial"), cuerpo);
+  const ayuda = page.getByRole("link", { name: "Pedir ayuda por WhatsApp" });
+  ok("ofrece pedir ayuda por WhatsApp", (await ayuda.count()) === 1 && /^https:\/\/wa\.me\/\d+\?text=/.test((await ayuda.getAttribute("href")) ?? ""));
   const login = await page.evaluate(() => window.__fbLogin);
   ok("Meta se abrió en coexistencia", login?.extras?.featureType === "whatsapp_business_app_onboarding", JSON.stringify(login));
   await page.waitForTimeout(300);

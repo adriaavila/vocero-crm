@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { Download, KeyRound } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast-provider";
 
-export function AccountClient() {
+/** Solo el dueño: descargar los contactos y, en el SaaS, cómo cerrar la cuenta (`cerrar` null lo esconde). */
+export type TusDatos = { cerrar: { href: string; canal: string } | null };
+
+export function AccountClient({ tusDatos = null }: { tusDatos?: TusDatos | null }) {
   const notify = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -42,6 +45,20 @@ export function AccountClient() {
             <Button disabled={saving || currentPassword.length < 8 || newPassword.length < 8 || confirmPassword.length < 8} onClick={() => void changePassword()}>{saving ? "Guardando…" : "Cambiar contraseña"}</Button>
           </CardContent>
         </Card>
+        {tusDatos && (
+          <Card className="mt-4">
+            <CardHeader><CardTitle className="flex items-center gap-2"><Download className="h-4 w-4 text-brand" />Tus datos</CardTitle><CardDescription>Tus contactos son tuyos: descárgalos cuando quieras, con su etapa, notas y ficha.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <a href="/api/exportar/contactos" download className={buttonVariants({ variant: "outline" })}>Descargar contactos (CSV)</a>
+              {tusDatos.cerrar && (
+                <div className="border-t pt-4 text-sm text-text-2">
+                  <p className="font-medium text-foreground">Cerrar tu cuenta</p>
+                  <p className="mt-1">Para no seguir pagando, cancela tu plan en <a href="/settings/billing" className="underline underline-offset-2">Facturación</a>. Si además quieres que borremos tu negocio y sus datos, <a href={tusDatos.cerrar.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">escríbenos {tusDatos.cerrar.canal}</a>: lo hacemos en un máximo de 7 días hábiles.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

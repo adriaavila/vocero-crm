@@ -124,6 +124,22 @@ try {
   await memberPage.getByRole("button", { name: "Cambiar contraseña" }).click();
   await memberPage.getByText("Contraseña actualizada", { exact: false }).waitFor();
   check("miembro cambia su propia contraseña", true);
+  check("miembro no ve «Tus datos»", await memberPage.getByText("Tus datos", { exact: true }).count() === 0);
+  check("miembro no descarga los contactos", (await memberContext.request.get(`${base}/api/exportar/contactos`)).status() === 403);
+
+  const ownerAccount = await owner.newPage();
+  await ownerAccount.goto(`${base}/account`, { waitUntil: "load", timeout: 90000 });
+  check("propietario ve «Tus datos»", await ownerAccount.getByRole("link", { name: "Descargar contactos (CSV)" }).count() === 1);
+
+  const exportacion = await owner.request.get(`${base}/api/exportar/contactos`);
+  const csv = await exportacion.text();
+  check(
+    "propietario descarga sus contactos en CSV",
+    exportacion.ok() &&
+      exportacion.headers()["content-type"] === "text/csv; charset=utf-8" &&
+      /^attachment; filename="contactos-/.test(exportacion.headers()["content-disposition"] ?? "") &&
+      csv.replace(/^\uFEFF/, "").startsWith("Nombre,Teléfono,Canal,Etapa")
+  );
 
   await memberContext.close();
   await owner.close();

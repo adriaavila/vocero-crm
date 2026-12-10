@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRight, Check, CheckCircle2, Copy, Laptop, Loader2, 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { errorKeyForCancel, onboardingErrorCopy, type OnboardingBrand } from "@/lib/onboarding-errors";
-import { META_SDK_TIMEOUT_MS, inAppBrowserName, isPhoneBrowser } from "@/lib/navegador-meta";
+import { META_POPUP_STALL_MS, META_SDK_TIMEOUT_MS, inAppBrowserName, isPhoneBrowser } from "@/lib/navegador-meta";
 
 /**
  * Bridge de Embedded Signup EN la app (fork). Puerto de
@@ -129,12 +129,16 @@ export function EmbeddedSignupBridge({
   const [status, setStatus] = useState<Status>("loading");
   const [errorKind, setErrorKind] = useState<ErrorKind>("generic");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Cancelar: lo normal es reintentar; la ayuda va de segunda (`retryFirst`).
+  const retryFirst = errorKind !== "plan_inactive" && Boolean(onboardingErrorCopy(errorKind, brand).retryFirst);
   const [success, setSuccess] = useState<SuccessDetails | null>(null);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   // Fork (agencia): Instagram/Facebook/TikTok abren la página en su navegador
   // interno, donde la ventana de Meta no avisa de vuelta.
   const [inApp, setInApp] = useState<string | null>(null);
   const [onPhone, setOnPhone] = useState(false);
+  // FB.login sin respuesta (ventana bloqueada o perdida): el botón vuelve a servir.
+  const [openingStalled, setOpeningStalled] = useState(false);
 
   const pendingRef = useRef<Pending>({});
   const exchangeStartedRef = useRef(false);
@@ -143,6 +147,9 @@ export function EmbeddedSignupBridge({
   const modeRef = useRef<Mode>("coexistence");
   const cancelReportedRef = useRef(false);
   const sdkTimerRef = useRef<number | null>(null);
+  const openTimerRef = useRef<number | null>(null);
+  // Cada toque abre un intento; la respuesta de uno viejo no pisa al nuevo.
+  const attemptRef = useRef(0);
 
   const loadConfig = useCallback(async (nextMode: Mode) => {
     setStatus("loading");
@@ -304,6 +311,7 @@ export function EmbeddedSignupBridge({
     setOnPhone(isPhoneBrowser(navigator.userAgent));
     return () => {
       if (sdkTimerRef.current) window.clearTimeout(sdkTimerRef.current);
+      if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -355,10 +363,19 @@ export function EmbeddedSignupBridge({
     // Un error del intento anterior no se arrastra a este.
     setErrorKind("generic");
     cancelReportedRef.current = false;
+    const attempt = ++attemptRef.current;
+    setOpeningStalled(false);
+    if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
+    openTimerRef.current = window.setTimeout(() => setOpeningStalled(true), META_POPUP_STALL_MS);
     const cloudApi = mode === "cloud_api";
     window.FB.login(
       (response: FBLoginResponse) => {
         const code = response.authResponse?.code;
+        // Una ventana anterior que se cerró sin terminar no cancela el intento en curso.
+        if (!code && attempt !== attemptRef.current) return;
+        if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
+        openTimerRef.current = null;
+        setOpeningStalled(false);
         if (!code) {
           // El popup se cerró sin terminar. Si Meta mandó su evento CANCEL ya
           // quedó anotado con más detalle; si no, se anota aquí.
@@ -493,10 +510,14 @@ export function EmbeddedSignupBridge({
               <Button
                 type="button"
                 className="mt-2 w-full min-h-11"
-                disabled={!sdkReady || status === "opening"}
+                disabled={!sdkReady || (status === "opening" && !openingStalled)}
                 onClick={launch}
               >
-                {status === "opening" ? (
+                {status === "opening" && openingStalled ? (
+                  <>
+                    Abrir Meta de nuevo <ArrowRight className="ml-2 h-4 w-4" />
+                  </>
+                ) : status === "opening" ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     Abriendo Meta…
@@ -509,6 +530,12 @@ export function EmbeddedSignupBridge({
                   </>
                 )}
               </Button>
+              {status === "opening" && openingStalled && (
+                <p role="status" className="text-sm text-text-2">
+                  ¿No se abrió la ventana de Meta? Tu navegador pudo bloquearla: toca el botón otra vez o permite
+                  ventanas emergentes para este sitio. Si ya la tienes abierta, síguela hasta «Finalizar».
+                </p>
+              )}
             </CardContent>
           </>
         )}
@@ -551,18 +578,24 @@ export function EmbeddedSignupBridge({
             </span>
             <p className="font-medium text-danger-text">{errorTitle(errorKind, brand)}</p>
             <p className="text-sm text-text-3">{errorMessage ?? errorBody(errorKind, brand)}</p>
+            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && retryFirst && (
+              <Button type="button" variant="default" className="mt-2 min-h-11 w-full" onClick={() => void loadConfig(mode)}>
+                <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
+                Reintentar
+              </Button>
+            )}
             {errorAction(errorKind, brand) && (
               <a
                 href={errorAction(errorKind, brand)!.href}
                 target="_blank"
                 rel="noreferrer"
-                className={buttonVariants({ className: "mt-2 min-h-11 w-full" })}
+                className={buttonVariants({ variant: retryFirst ? "outline" : "default", className: "mt-2 min-h-11 w-full" })}
               >
                 {errorAction(errorKind, brand)!.label}
               </a>
             )}
             {errorKind === "meta_blocked" && <CopyLinkButton />}
-            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && (
+            {errorKind !== "plan_inactive" && onboardingErrorCopy(errorKind, brand).retry && !retryFirst && (
               <Button type="button" variant="outline" className="mt-2 min-h-11 w-full" onClick={() => void loadConfig(mode)}>
                 <RotateCw className="mr-2 h-4 w-4" aria-hidden="true" />
                 Reintentar

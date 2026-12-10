@@ -1,7 +1,8 @@
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="allok">
-  <!-- El símbolo: un círculo que el punto cierra. Misma geometría que `ALLOK_MARK`
-       en src/lib/favicon.ts (espejo de `MARK` en allok-fun/src/lib/brand.ts). -->
-  <rect width="64" height="64" rx="17" fill="#0B0D0E"/>
-  <path d="M33.39 47.94A16 16 0 1 1 47.94 30.6" fill="none" stroke="#F7F8F8" stroke-width="6.5" stroke-linecap="round"/>
-  <circle cx="44.26" cy="42.28" r="6.5" fill="#20E58D"/>
+  <!-- El símbolo de allok (sistema de allok.fun, v2): loseta de tinta, el lazo
+       abierto en Cloud y el punto que lo cierra en Electric Blue. Misma
+       geometría que `ALLOK_MARK` en src/lib/favicon.ts. -->
+  <rect width="64" height="64" rx="15" fill="#0B0D0E"/>
+  <path d="M47.18 33.33A15.24 15.24 0 1 0 33.33 47.18" fill="none" stroke="#F7F8F8" stroke-width="7.62" stroke-linecap="round"/>
+  <circle cx="42.78" cy="42.78" r="3.81" fill="#315CFF"/>
 </svg>
