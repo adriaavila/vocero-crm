@@ -109,27 +109,31 @@ export function generatedFaviconSvg(branding: Branding): string {
 
 
 /**
- * El símbolo de allok en una caja de 64: un círculo que el punto cierra.
- * Espejo de `MARK` en allok-fun/src/lib/brand.ts; `src/app/icon.svg` y los
- * PNG de `public/` copian estos números. Si cambia allá, cambia acá.
+ * El símbolo de allok en una caja de 64, del sistema de allok.fun (v2): el
+ * lazo abierto abajo a la derecha y el punto que lo cierra. Es `MarkSvg`
+ * (rejilla de 80, radio 24, trazo 12) con la misma escala que allok.fun usa
+ * en su `icon.svg` (×1,27 sobre 128, aquí ×0,635 sobre 64). `src/app/icon.svg`,
+ * los PNG de `public/` y la imagen OG copian estos números.
  */
 export const ALLOK_MARK = {
-  ring: "M33.39 47.94A16 16 0 1 1 47.94 30.6",
-  stroke: 6.5,
-  dot: { cx: 44.26, cy: 42.28, r: 6.5 },
+  ring: "M47.18 33.33A15.24 15.24 0 1 0 33.33 47.18",
+  stroke: 7.62,
+  dot: { cx: 42.78, cy: 42.78, r: 3.81 },
 } as const;
 
+/** Electric Blue: el punto del símbolo en reposo (allok.fun/icon.svg). */
+export const ALLOK_BLUE = "#315cff";
+
 /**
- * El icono del SaaS allok: el símbolo sobre tinta (allok.fun/icon.svg).
- * A 16px el logotipo `all ● k` no se lee; el símbolo sí, y su punto lleva el
- * estado. Un negocio que sube su icono lo reemplaza; si no, en la pestaña el
- * punto cambia de color con el estado de la operación.
+ * El icono del SaaS allok: loseta de tinta (radio 23,4 %), el lazo en Cloud y
+ * el punto en Electric Blue. Un negocio que sube su icono lo reemplaza; si no,
+ * en la pestaña el punto puede avisar que algo espera por una persona.
  */
-export function allokFaviconSvg(dot = "#20e58d"): string {
+export function allokFaviconSvg(dot = ALLOK_BLUE): string {
   const { ring, stroke, dot: d } = ALLOK_MARK;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">`,
-    `<rect width="64" height="64" rx="17" fill="#0b0d0e"/>`,
+    `<rect width="64" height="64" rx="15" fill="#0b0d0e"/>`,
     `<path d="${ring}" fill="none" stroke="#f7f8f8" stroke-width="${stroke}" stroke-linecap="round"/>`,
     `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="${dot}"/>`,
     `</svg>`,

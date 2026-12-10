@@ -18,6 +18,14 @@ describe("errores del alta en lenguaje humano", () => {
     expect(onboardingErrorCopy("cancelled").body).toContain("no llegó hasta aquí");
   });
 
+  it("cerrar la ventana ofrece reintentar y, si la marca tiene soporte, pedir ayuda", () => {
+    const supportHref = "https://wa.me/59170000000?text=hola";
+    const copy = onboardingErrorCopy("cancelled", { brandName: "Rei", supportHref });
+    expect(copy.retry).toBe(true);
+    expect(copy.action).toEqual({ label: "Pedir ayuda por WhatsApp", href: supportHref });
+    expect(onboardingErrorCopy("cancelled").action).toBeUndefined();
+  });
+
   it("traduce los códigos que Meta manda dentro de su ventana", () => {
     expect(errorKeyForCancel(3441030)).toBe("number_on_whatsapp");
     expect(errorKeyForCancel("2655093")).toBe("other_provider");

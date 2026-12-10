@@ -103,6 +103,17 @@ mandárselo a Kevin como PR: lo que él acepte deja de ser un conflicto futuro.
   escritura gana, como Nea). Pie de foto, documento, ubicación y contacto
   llegan como una línea entre corchetes; lo que no se pudo oír le pide al
   agente que se lo escriban. Antes, todo mensaje sin texto se descartaba.
+- **Cobros: recordatorios de pago** (`server/agencia/cobros.ts`,
+  `lib/cobros.ts`, `/cobros`, `/api/cobros/*`, bandera `COBROS`): el negocio
+  pega su lista de pagadores, el CRM manda una plantilla de UTILIDAD desde su
+  número (a mano o sola, con el barrido del worker en modo SaaS), y una foto o
+  «ya pagué» de alguien recordado deja el cobro «reportado»; «pagado» lo marca
+  siempre una persona. Se habla de «recordatorio de pago», nunca de cobranza
+  ni mora (política de WhatsApp). Otra app del negocio (la de clases de
+  Mística) puede ser la fuente: `server/agencia/cobros-api.ts` y
+  `/api/cobros/externo` con una clave POR NEGOCIO (solo su sha256 en
+  `cobro_ajustes`); esos cobros se confirman en esa app. Ver
+  docs/cobros-api.md.
 - **La agenda ve el Google Calendar del dueño**
   (`server/agencia/agenda-externa.ts`): los eventos se espejan como bloqueos.
 - **La ficha mueve el embudo** (`server/agencia/ficha-pipeline.ts`).

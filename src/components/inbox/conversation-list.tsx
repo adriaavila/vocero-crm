@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Hourglass, Megaphone, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
@@ -37,7 +38,18 @@ const STAGE_DOT: Record<string, string> = {
 };
 const STAGE_DOT_FALLBACK = "#8391aa";
 
-function EmptyState({ onSeeded }: { onSeeded: () => void }) {
+function EmptyState({
+  onSeeded,
+  saasMode,
+  whatsappConnected,
+  owner,
+}: {
+  onSeeded: () => void;
+  saasMode: boolean;
+  whatsappConnected: boolean;
+  /** Conectar WhatsApp y Probar son del propietario: a un miembro no se le ofrecen. */
+  owner: boolean;
+}) {
   const [seeding, setSeeding] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -49,6 +61,27 @@ function EmptyState({ onSeeded }: { onSeeded: () => void }) {
     setSeeding(false);
     if (res?.ok) onSeeded();
     else setFailed(true);
+  }
+
+  if (saasMode) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="font-serif text-[21px] italic leading-tight text-foreground">
+          Sin conversaciones todavía
+        </p>
+        <p className="text-xs text-text-3">
+          {whatsappConnected || !owner
+            ? "Cuando un cliente te escriba por WhatsApp, su conversación aparecerá aquí."
+            : "Conecta tu WhatsApp para que lleguen aquí las conversaciones de tus clientes."}
+        </p>
+        {owner && <Link
+          href={whatsappConnected ? "/lab" : "/settings/whatsapp"}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline underline-offset-2"
+        >
+          {whatsappConnected ? "Probar tu agente" : "Conectar WhatsApp"}
+        </Link>}
+      </div>
+    );
   }
 
   return (
@@ -83,7 +116,13 @@ export function ConversationList({
   onSeeded,
   onTogglePin,
   onOpenMessage,
+  saasMode = false,
+  whatsappConnected = true,
+  owner = false,
 }: {
+  saasMode?: boolean;
+  whatsappConnected?: boolean;
+  owner?: boolean;
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
@@ -202,7 +241,7 @@ export function ConversationList({
     <div className="flex h-full flex-col">
       <header className="border-b px-4 pb-3 pt-4">
         <div className="mb-3 flex items-center gap-2">
-          <h2 className="page-title text-[17px] font-bold tracking-tight">Bandeja</h2>
+          <h2 className="page-title text-[17px] font-bold tracking-tight">{saasMode ? "Conversaciones" : "Bandeja"}</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
@@ -219,7 +258,7 @@ export function ConversationList({
                         : `Ver solo ${CHANNEL_LABEL[ch]}`
                     }
                     className={cn(
-                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
+                      "flex items-center gap-1 rounded-[var(--chip-radius)] border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
                       on
                         ? "border-brand bg-brand-veil text-foreground"
                         : "text-text-3 hover:bg-accent",
@@ -237,7 +276,7 @@ export function ConversationList({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+        <div className="flex items-center gap-2 rounded-[var(--chip-radius)] border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
@@ -268,7 +307,7 @@ export function ConversationList({
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-[5px] text-[12.5px] font-semibold transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border px-2.5 py-[5px] text-[12.5px] font-semibold transition-colors",
               filter === f.id
                 ? "border-brand bg-brand text-brand-fg"
                 : "border-border-strong bg-background text-text-2 hover:border-text-3"
@@ -278,7 +317,7 @@ export function ConversationList({
             <span
               data-pestana-count={f.id}
               className={cn(
-                "rounded-full px-1.5 text-[11px]",
+                "rounded-[var(--chip-radius)] px-1.5 text-[11px]",
                 filter === f.id
                   ? "bg-brand-veil"
                   : f.id === "esperando" && f.count > 0
@@ -297,7 +336,7 @@ export function ConversationList({
             onChange={(e) => setStage(e.target.value)}
             aria-label="Filtrar por etapa del embudo"
             className={cn(
-              "ml-auto min-w-0 max-w-[42%] truncate rounded-full border px-2 py-[5px] text-[12.5px] font-semibold transition-colors",
+              "ml-auto min-w-0 max-w-[42%] truncate rounded-[var(--chip-radius)] border px-2 py-[5px] text-[12.5px] font-semibold transition-colors",
               stage === "all"
                 ? "border-border-strong bg-background text-text-2 hover:border-text-3"
                 : "border-brand bg-brand text-brand-fg"
@@ -320,7 +359,7 @@ export function ConversationList({
         {loading ? (
           <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
-          <EmptyState onSeeded={onSeeded} />
+          <EmptyState onSeeded={onSeeded} saasMode={saasMode} whatsappConnected={whatsappConnected} owner={owner} />
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {filter === "esperando"
@@ -384,14 +423,14 @@ export function ConversationList({
                           {previewText(c.preview)}
                         </span>
                         {unread && (
-                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
+                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[var(--chip-radius)] bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
                             {c.unreadCount}
                           </span>
                         )}
                       </span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {c.stageName && (
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border-strong bg-background px-2 py-0.5 text-[11px] font-medium text-text-2">
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border border-border-strong bg-background px-2 py-0.5 text-[11px] font-medium text-text-2">
                             <span
                               className="h-[7px] w-[7px] rounded-full"
                               style={{
@@ -404,7 +443,7 @@ export function ConversationList({
                         {c.handoffReason === "manual_reply" && (
                           <span
                             data-state="pausado"
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--st-soft,var(--border-strong))] bg-[var(--st-soft,var(--bg))] px-2 py-0.5 text-[11px] font-medium text-[var(--st-ink,var(--text-2))]"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--chip-radius)] border border-[var(--st-soft,var(--border-strong))] bg-[var(--st-soft,var(--bg))] px-2 py-0.5 text-[11px] font-medium text-[var(--st-ink,var(--text-2))]"
                           >
                             <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[var(--st,var(--text-3))]" />
                             La atiendes tú
@@ -416,7 +455,7 @@ export function ConversationList({
                             data-espera={minutos}
                             title="Espera a una persona desde su primer mensaje sin respuesta"
                             className={cn(
-                              "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                              "inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border px-2 py-0.5 text-[11px] font-semibold",
                               COLOR_NIVEL[nivelDeEspera(minutos)]
                             )}
                           >
@@ -426,7 +465,7 @@ export function ConversationList({
                         ) : (
                           c.handoffAt &&
                           c.handoffReason !== "manual_reply" && (
-                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
                               <UserRound className="h-3 w-3" strokeWidth={1.7} />
                               Atención humana
                             </span>
@@ -434,7 +473,7 @@ export function ConversationList({
                         )}
                         {c.anuncio && (
                           <span
-                            className="inline-flex min-w-0 items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
+                            className="inline-flex min-w-0 items-center gap-1 rounded-[var(--chip-radius)] border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
                             title={titularDeOrigen(c.anuncio.headline, c.anuncio.sourceType)}
                           >
                             <Megaphone className="h-3 w-3 shrink-0" strokeWidth={1.7} />

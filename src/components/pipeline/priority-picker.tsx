@@ -15,7 +15,7 @@ export function PriorityBadge({ value }: { value: PriorityValue }) {
   return (
     <span
       className={cn(
-        "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+        "rounded-[var(--chip-radius)] border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
         TONO[value]
       )}
     >
@@ -44,7 +44,7 @@ export function PriorityPicker({
           onClick={() => onChange(p)}
           aria-pressed={value === p}
           className={cn(
-            "rounded-full border px-2.5 py-1 text-xs transition-colors",
+            "rounded-[var(--chip-radius)] border px-2.5 py-1 text-xs transition-colors",
             value === p ? TONO[p] : "text-text-2 hover:bg-accent"
           )}
         >
@@ -55,7 +55,7 @@ export function PriorityPicker({
         onClick={() => onChange(null)}
         aria-pressed={value === null}
         className={cn(
-          "rounded-full border px-2.5 py-1 text-xs transition-colors",
+          "rounded-[var(--chip-radius)] border px-2.5 py-1 text-xs transition-colors",
           value === null
             ? "border-border bg-secondary text-text-2"
             : "text-text-3 hover:bg-accent"

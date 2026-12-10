@@ -20,6 +20,38 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const TRIAL_ENDING_MS = 2 * DAY_MS;
 export const TRIAL_ENDING_REPLIES = Math.floor(TRIAL_AI_REPLIES * 0.8);
 
+/** Días que el agente sigue contestando tras el primer cobro fallido. */
+export const PAST_DUE_GRACE_DAYS = 7;
+
+/**
+ * Fin de la gracia de un past_due (null si no está en past_due). Sin
+ * `pastDueSince` no hay gracia: `updatedAt` cambia con cada escritura y la
+ * correría sin fin.
+ */
+export function pastDueGraceEndsAt(
+  billing: { status?: unknown; pastDueSince?: unknown } | null | undefined,
+): Date | null {
+  if (billing?.status !== "past_due") return null;
+  const start = Date.parse(String(billing.pastDueSince ?? ""));
+  return Number.isFinite(start) ? new Date(start + PAST_DUE_GRACE_DAYS * 86_400_000) : null;
+}
+
+export function inPastDueGrace(
+  billing: Parameters<typeof pastDueGraceEndsAt>[0],
+  now = new Date(),
+): boolean {
+  const ends = pastDueGraceEndsAt(billing);
+  return !!ends && now.getTime() < ends.getTime();
+}
+
+/**
+ * ¿El plan rige? Pagado, en prueba o en la gracia de un cobro fallido: la
+ * gracia conserva el plan entero, no solo al agente.
+ */
+export function planInForce(billing: Parameters<typeof pastDueGraceEndsAt>[0], now = new Date()): boolean {
+  return billing?.status === "active" || billing?.status === "trialing" || inPastDueGrace(billing, now);
+}
+
 export type PlanKind =
   /** Prueba de autoservicio vigente, con tiempo y respuestas de sobra. */
   | "trial"
@@ -58,7 +90,7 @@ export type PlanState = {
 type BillingInput = Pick<
   SaaSBillingState,
   "plan" | "status" | "source" | "subscriptionId" | "customerId" | "currentPeriodEnd" | "cancelAtPeriodEnd"
->;
+> & { pastDueSince?: string | null };
 
 export const AGENT_ALLOWED: Record<PlanKind, boolean> = {
   trial: true,
@@ -112,6 +144,10 @@ export function derivePlanState(
     return make("trial_ended");
   }
 
+  if (billing.status === "past_due" && inPastDueGrace(billing, new Date(now))) {
+    // Gracia: el agente sigue contestando hasta que acabe; `endsAt` es ese día.
+    return make("payment_failed", { agentAllowed: true, endsAt: pastDueGraceEndsAt(billing)!.toISOString() });
+  }
   if (billing.status === "past_due" || billing.status === "unpaid") return make("payment_failed");
   if (billing.status === "canceled") return make("canceled");
   if (billing.status === "active" || billing.status === "trialing") {
@@ -150,6 +186,9 @@ export function planHeadline(state: PlanState, timeZone?: string): string {
     case "trial_ended":
       return "Tu prueba terminó. Tu agente está en pausa hasta que elijas un plan.";
     case "payment_failed":
+      if (state.agentAllowed) {
+        return `No pudimos cobrar tu plan. Tu agente sigue contestando hasta el ${planDate(state.endsAt, timeZone) ?? "final de la gracia"}: actualiza tu tarjeta.`;
+      }
       return "No pudimos cobrar tu plan. Tu agente está en pausa hasta que actualices el pago.";
     case "canceled":
       return "Tu plan está cancelado. Tu agente está en pausa y tus conversaciones siguen aquí.";

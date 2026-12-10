@@ -59,14 +59,11 @@ describe("white-label: acento", () => {
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual(ACCENT_PRESETS["#0d5bff"]!.set);
   });
 
-  it("el SaaS allok arranca en tinta, y en oscuro se invierte a Cloud", () => {
-    expect(SAAS_BRANDING.accent).toBe("#0b0d0e");
+  it("el SaaS allok arranca en Electric Blue, legible en los dos temas", () => {
+    expect(SAAS_BRANDING.accent).toBe("#315cff");
     const claro = resolveAccentSet(SAAS_BRANDING.accent, "light");
     const oscuro = resolveAccentSet(SAAS_BRANDING.accent, "dark");
-    expect(claro).toEqual(ACCENT_PRESETS["#0b0d0e"]!.set);
-    // Aclarar la tinta daría un gris sin dueño: sobre negro, el botón es Cloud.
-    expect(oscuro.accent).toBe("#f7f8f8");
-    expect(oscuro.fg).toBe("#0b0d0e");
+    expect(claro).toEqual(ACCENT_PRESETS["#315cff"]!.set);
     expect(contrast(claro.fg, claro.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(oscuro.fg, oscuro.accent)).toBeGreaterThanOrEqual(4.5);
   });

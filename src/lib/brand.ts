@@ -92,12 +92,15 @@ export function brandById(id: BrandId): Brand {
     name: "allok",
     Name: "Allok",
     productName: "allok",
-    // Tinta — el acento del SaaS allok (SAAS_BRANDING en lib/branding.ts).
-    defaultAccent: "#0b0d0e",
+    // Electric Blue — la acción principal del sistema de allok.fun (v2). Un
+    // negocio que eligió su acento lo conserva (server/branding.ts).
+    defaultAccent: "#315cff",
     signupHostHint: "El registro de Allok empieza en",
-    // El WhatsApp de allok es de allok: fijo, no sale del entorno.
-    contact: { whatsapp: "584220023684", email: null },
-    pricingHref: "https://allok.fun/#precios",
+    // El WhatsApp de allok es de allok: fijo, no sale del entorno. El +1 347
+    // reemplazó al +58 …3684 (caído desde el 17-10) y es el de allok.fun.
+    contact: { whatsapp: "13479745199", email: null },
+    // La home de allok.fun es el portafolio; los precios viven en el producto.
+    pricingHref: "https://allok.fun/agente-whatsapp#precios",
     startMessage: "Hola, vengo de allok.fun. Quiero un agente de WhatsApp para mi negocio.",
     helpMessage: "Hola, necesito recuperar el acceso a mi cuenta de allok.",
   };

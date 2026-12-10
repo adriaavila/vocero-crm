@@ -4,6 +4,7 @@ import { getOverview } from "@/server/overview";
 import { getReadiness } from "@/server/readiness";
 import { isAllokSaaSMode } from "@/lib/tenant-host";
 import { planMeetsTier } from "@/lib/saas-plans";
+import { planInForce } from "@/lib/plan-estado";
 import { getOrganizationBilling } from "@/server/saas/billing";
 import { getBranding } from "@/server/branding";
 import { brand } from "@/lib/brand";
@@ -59,7 +60,7 @@ export default async function OverviewPage({
       // La plata del mismo periodo que las cifras: citas del agente por lo que vale una, más ventas.
       getLoQueTrajo(orgId, centroPeriod(metricas.period, metricas.timezone), branding.currency),
     ]);
-    const pro = planMeetsTier(billing?.plan, "pro") && (billing?.status === "active" || billing?.status === "trialing");
+    const pro = planMeetsTier(billing?.plan, "pro") && planInForce(billing);
     return (
       <ControlCenter
         centro={centro}

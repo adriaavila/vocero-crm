@@ -8,14 +8,17 @@ import { AppShell } from "@/components/app-shell";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { resolveBuildCommit } from "@/lib/version";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { cobrosEnabled } from "@/server/agencia/cobros-flag";
 import { isRealtyOrg } from "@/server/agencia/vertical";
 import { brand } from "@/lib/brand";
 import { isAllokBrand, isAllokSaaSMode, isKnownAllokHost, tenantSlugFromHost } from "@/lib/tenant-host";
 import { resolveOrganizationIdForHost } from "@/server/auth/on-signup";
 import { getOrganizationBilling } from "@/server/saas/billing";
+import { planInForce } from "@/lib/plan-estado";
 // Capa de agencia: el estado de la operación (el punto de all ● k).
 import { getSystemState } from "@/server/agencia/estado";
 import { avisoEsperandoDeCookie, ESPERANDO_COOKIE } from "@/lib/esperando";
+import { appHelpUrl } from "@/components/agencia/allok/setup-contact";
 
 export default async function AppLayout({
   children,
@@ -69,13 +72,15 @@ export default async function AppLayout({
       // prop, igual que los canales de la Bandeja. El nav es un componente de
       // cliente: no puede —ni debe— leer variables de entorno.
       agenda={agendaEnabled()}
+      cobros={cobrosEnabled()}
       realty={realty}
       saasMode={saasMode}
-      saasPlan={billing?.status === "active" || billing?.status === "trialing" ? billing.plan : null}
+      saasPlan={billing && planInForce(billing) ? billing.plan : null}
       systemState={systemState}
       allokBrand={allokBrand}
       productLabel={brand().name}
       esperando={{ userId: session.userId, ...avisoEsperando }}
+      helpHref={saasMode && allokBrand ? appHelpUrl() : null}
     >
       <ToastProvider>{children}</ToastProvider>
     </AppShell>

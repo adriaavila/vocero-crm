@@ -86,7 +86,7 @@ export function MetricasSection({
 
 function PeriodToggle({ active }: { active: PeriodKey }) {
   return (
-    <nav aria-label="Periodo" className="inline-flex rounded-[10px] border bg-background p-0.5">
+    <nav aria-label="Periodo" className="inline-flex rounded-[var(--control-radius,10px)] border bg-background p-0.5">
       {PERIOD_KEYS.map((key) => (
         <Link
           key={key}
@@ -95,7 +95,7 @@ function PeriodToggle({ active }: { active: PeriodKey }) {
           scroll={false}
           aria-current={key === active ? "true" : undefined}
           className={cn(
-            "inline-flex min-h-11 items-center rounded-[8px] px-3 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9 md:px-3.5",
+            "inline-flex min-h-11 items-center rounded-[var(--control-radius,8px)] px-3 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9 md:px-3.5",
             key === active ? "bg-foreground text-background" : "text-text-2 hover:text-foreground",
           )}
         >
@@ -204,7 +204,7 @@ function RepliesTile({ replies, productLabel }: { replies: CentroMetricas["repli
       <div
         role="img"
         aria-label={`Respondió ${productLabel} ${fmtNumber(replies.ai)} y respondiste tú ${fmtNumber(replies.owner)}`}
-        className="mt-4 flex h-2 overflow-hidden rounded-full bg-[var(--ground-3)]"
+        className="mt-4 flex h-2 overflow-hidden rounded-[var(--bar-radius)] bg-[var(--ground-3)]"
       >
         <span data-state="activo" className="ak-grow-x block h-full bg-[var(--st)]" style={{ width: `${pct}%`, transformOrigin: "0 50%" }} />
         <span className="block h-full flex-1 bg-foreground" />

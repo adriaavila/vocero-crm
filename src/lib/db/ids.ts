@@ -54,6 +54,8 @@ const prefixes = {
   agentMaterial: "amat",
   // Upstream 070 — chats fijados
   conversationPin: "pin",
+  // Fork — cobros de mensualidades (recordatorio de pago).
+  cobro: "cob",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

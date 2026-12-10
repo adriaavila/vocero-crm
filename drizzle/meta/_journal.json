@@ -257,7 +257,28 @@
     {
       "idx": 9024,
       "version": "7",
-      "when": 1796428814375,
+      "when": 1796829017477,
+      "tag": "9024_minor_meteorite",
+      "breakpoints": true
+    },
+    {
+      "idx": 9025,
+      "version": "7",
+      "when": 1796838155929,
+      "tag": "9025_friendly_arclight",
+      "breakpoints": true
+    },
+    {
+      "idx": 9026,
+      "version": "7",
+      "when": 1796840332937,
+      "tag": "9026_plain_tyger_tiger",
+      "breakpoints": true
+    },
+    {
+      "idx": 9027,
+      "version": "7",
+      "when": 1796870105331,
       "tag": "0028_fijar_chats",
       "breakpoints": true
     }

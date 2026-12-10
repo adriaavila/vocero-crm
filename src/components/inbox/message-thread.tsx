@@ -325,7 +325,7 @@ export function MessageThread({
             type="button"
             onClick={onLoadOlder}
             disabled={loadingOlder}
-            className="kicker rounded-full border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm hover:text-foreground disabled:opacity-60"
+            className="kicker rounded-[var(--chip-radius)] border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm hover:text-foreground disabled:opacity-60"
           >
             {loadingOlder ? "Cargando…" : "Ver mensajes anteriores"}
           </button>
@@ -345,7 +345,7 @@ export function MessageThread({
           <div key={m.id} data-message-id={m.id}>
             {newDay && (
               <div className="my-3 flex justify-center">
-                <span className="kicker rounded-full border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm">
+                <span className="kicker rounded-[var(--chip-radius)] border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm">
                   {dayLabel(m.createdAt)}
                 </span>
               </div>

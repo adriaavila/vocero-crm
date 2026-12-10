@@ -82,7 +82,15 @@ const dialogo = page.getByRole("dialog", { name: "Enséñaselo a tu agente" });
 await dialogo.waitFor({ timeout: 5000 });
 ok("la pregunta viene puesta", (await dialogo.getByLabel("Cuando un cliente pregunte").inputValue()) === PREGUNTA);
 ok("la respuesta viene puesta", (await dialogo.getByLabel("Tu agente responde").inputValue()) === RESPUESTA);
+// Espera al POST, no solo al aviso: en CI el servidor de desarrollo compila /api/kb
+// en la primera llamada y puede tardar más de 10 s; leer antes daba falso rojo.
+const guardado = page.waitForResponse(
+  (r) => new URL(r.url()).pathname === "/api/kb" && r.request().method() === "POST",
+  { timeout: 60000 },
+);
 await dialogo.getByRole("button", { name: "Guardar" }).click();
+const resGuardar = await guardado;
+ok("guardar responde bien", resGuardar.ok(), String(resGuardar.status()));
 await page.getByText("tu agente ya lo sabe").waitFor({ timeout: 10000 }).catch(() => {});
 
 const kb = (await (await req.get(`${BASE}/api/kb`)).json()).entries ?? [];
