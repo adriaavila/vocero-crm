@@ -503,7 +503,7 @@ describeReal("data spine — Postgres real", { timeout: 30_000 }, () => {
       expect(JSON.stringify(ev.payload)).toContain(`ARA${SFX}`); // replayable con su ctwa_clid
     });
 
-    it("CTWA: un clic pagado mejora un origen guardado sin ctwa_clid, pero nunca pisa uno que ya lo tiene", async () => {
+    it("CTWA: un clic pagado mejora un origen sin ctwa_clid, el anuncio más reciente gana y un origen sin clic nunca borra un clic", async () => {
       const prev = process.env.ATRIBUCION;
       process.env.ATRIBUCION = "on";
       try {
@@ -515,8 +515,10 @@ describeReal("data spine — Postgres real", { timeout: 30_000 }, () => {
             .from(m.schema.adAttribution)
             .where(m.eq(m.schema.adAttribution.conversationId, cv.id));
         };
-        const send = async (n: string, referral: Record<string, unknown>) =>
-          expect((await deliver(waBody([inbound(`wamid.in.${SFX}.up${n}`, phone, { referral })]))).status).toBe(200);
+        // Hora de Meta explícita: cada mensaje llega un minuto después del anterior.
+        const t0 = Math.floor(Date.now() / 1000);
+        const send = async (n: string, referral: Record<string, unknown>, timestamp = String(t0 + 60 * Number(n))) =>
+          expect((await deliver(waBody([inbound(`wamid.in.${SFX}.up${n}`, phone, { referral, timestamp })]))).status).toBe(200);
 
         // 1) Vista previa / publicación: origen sin clic.
         await send("1", { source_id: `post_${SFX}`, source_type: "post", headline: "Publicación" });
@@ -529,13 +531,58 @@ describeReal("data spine — Postgres real", { timeout: 30_000 }, () => {
         expect(att).toHaveLength(1);
         expect(att[0]).toMatchObject({ id: firstId, sourceType: "ad", sourceId: `ad_${SFX}`, ctwaClid: `CL1${SFX}` });
 
-        // 3) Otro clic distinto: el primero gana.
+        // 3) Más tarde, un clic en OTRO anuncio: gana el más reciente, misma fila.
         await send("3", { source_id: `ad2_${SFX}`, source_type: "ad", headline: "Otro", ctwa_clid: `CL2${SFX}` });
-        // 4) Un referral sin clic tampoco borra el clic guardado.
-        await send("4", { source_id: `post2_${SFX}`, source_type: "post", headline: "Otra publicación" });
         att = await attOf();
         expect(att).toHaveLength(1);
-        expect(att[0]).toMatchObject({ sourceId: `ad_${SFX}`, ctwaClid: `CL1${SFX}` });
+        expect(att[0]).toMatchObject({ id: firstId, sourceId: `ad2_${SFX}`, headline: "Otro", ctwaClid: `CL2${SFX}` });
+        expect(secs(att[0]!.createdAt)).toBe(t0 + 180);
+        // 4) Un referral sin clic, aunque sea más nuevo, no borra el clic guardado.
+        await send("4", { source_id: `post2_${SFX}`, source_type: "post", headline: "Otra publicación" });
+        // 5) Una reentrega atrasada del clic del paso 2 no le gana al más nuevo.
+        await send("5", { source_id: `ad_${SFX}`, source_type: "ad", headline: "Anuncio", ctwa_clid: `CL1${SFX}` }, String(t0 + 120));
+        att = await attOf();
+        expect(att).toHaveLength(1);
+        expect(att[0]).toMatchObject({ sourceId: `ad2_${SFX}`, ctwaClid: `CL2${SFX}` });
+      } finally {
+        if (prev === undefined) delete process.env.ATRIBUCION;
+        else process.env.ATRIBUCION = prev;
+      }
+    });
+    it("CTWA sin ATRIBUCION: quien vuelve por otro anuncio se ve con el más reciente", async () => {
+      const prev = process.env.ATRIBUCION;
+      delete process.env.ATRIBUCION;
+      try {
+        const phone = nextPhone();
+        const attOf = async () => {
+          const cv = (await conversationOf(phone))!;
+          return m.db
+            .select()
+            .from(m.schema.adAttribution)
+            .where(m.eq(m.schema.adAttribution.conversationId, cv.id));
+        };
+        const t0 = Math.floor(Date.now() / 1000);
+        const send = async (n: string, referral: Record<string, unknown>, ts: number) =>
+          expect(
+            (await deliver(waBody([inbound(`wamid.in.${SFX}.off${n}`, phone, { referral, timestamp: String(ts) })]))).status
+          ).toBe(200);
+
+        // Noviembre: llegó por la campaña vieja.
+        await send("1", { source_id: `old_${SFX}`, source_type: "ad", headline: "Campaña vieja", ctwa_clid: `X1${SFX}` }, t0 - 86400 * 30);
+        // Hoy vuelve por la nueva: se ve la nueva, con la hora de hoy.
+        await send("2", { source_id: `new_${SFX}`, source_type: "ad", headline: "Campaña nueva", ctwa_clid: `X2${SFX}` }, t0);
+        let att = await attOf();
+        expect(att).toHaveLength(1);
+        expect(att[0]).toMatchObject({ sourceId: `new_${SFX}`, headline: "Campaña nueva", ctwaClid: null });
+        expect(secs(att[0]!.createdAt)).toBe(t0);
+        // Reentrega del mismo anuncio: nada cambia.
+        await send("2", { source_id: `new_${SFX}`, source_type: "ad", headline: "Campaña nueva", ctwa_clid: `X2${SFX}` }, t0);
+        // Un mensaje más viejo de la campaña vieja que llega tarde: no la devuelve.
+        await send("3", { source_id: `old_${SFX}`, source_type: "ad", headline: "Campaña vieja" }, t0 - 3600);
+        att = await attOf();
+        expect(att).toHaveLength(1);
+        expect(att[0]).toMatchObject({ sourceId: `new_${SFX}` });
+        expect(secs(att[0]!.createdAt)).toBe(t0);
       } finally {
         if (prev === undefined) delete process.env.ATRIBUCION;
         else process.env.ATRIBUCION = prev;

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -33,24 +33,37 @@ export function anuncioParaGuardar(
 }
 
 /**
- * El primer anuncio gana. `ON CONFLICT` sobre el UNIQUE de (organización,
+ * Una fila por conversación. `ON CONFLICT` sobre el UNIQUE de (organización,
  * conversación) —y no un "consulta y luego inserta"— porque Meta reintenta el
  * webhook y dos entregas simultáneas ganarían la carrera las dos
  * (Constitución IV).
  *
- * Fork — una excepción: si lo guardado no trae `ctwa_clid` y lo nuevo sí, lo
- * nuevo lo reemplaza. Pasa cuando la persona entró antes por una publicación o
- * una vista previa (Meta manda `referral` sin clic) y después toca el anuncio
- * pagado: sin esto, ese clic real nunca se le podría reportar a Meta.
+ * Fork — la fila no es siempre la del primer anuncio:
+ *
+ * - Si lo guardado no trae `ctwa_clid` y lo nuevo sí, lo nuevo lo reemplaza.
+ *   Pasa cuando la persona entró antes por una publicación o una vista previa
+ *   (Meta manda `referral` sin clic) y después toca el anuncio pagado: sin
+ *   esto, ese clic real nunca se le podría reportar a Meta.
+ * - Si la persona vuelve por OTRO anuncio (otro `source_id`) en un mensaje
+ *   posterior, gana el más reciente. Una conversación de WhatsApp dura para
+ *   siempre: quien llegó en octubre por una campaña y vuelve en diciembre por
+ *   otra tiene que verse en la bandeja con la de diciembre, que es la que
+ *   está pagando hoy (y su clic es el que Meta espera en la Conversions API).
+ *   `vistoEn` es la hora del mensaje según Meta: una reentrega atrasada de un
+ *   mensaje viejo no le gana a uno más nuevo. Lo único que no hace: borrar un
+ *   clic guardado con un origen que no trae clic.
  */
 export async function registrarAnuncioDeOrigen(input: {
   organizationId: string;
   contactId: string;
   conversationId: string;
   anuncio: AnuncioDeOrigen;
+  /** Hora del mensaje que trajo el anuncio (la de Meta). Por defecto, ahora. */
+  vistoEn?: Date;
 }): Promise<void> {
   const db = getDb();
   const a = anuncioParaGuardar(input.anuncio);
+  const vistoEn = input.vistoEn ?? new Date();
   const campos = {
     ctwaClid: a.ctwaClid,
     sourceId: a.sourceId,
@@ -71,18 +84,41 @@ export async function registrarAnuncioDeOrigen(input: {
     contactId: input.contactId,
     conversationId: input.conversationId,
     ...campos,
+    createdAt: vistoEn,
   });
-  const creadas = await (a.ctwaClid
+  const fila = schema.adAttribution;
+  // Las dos razones para reemplazar lo guardado (ver arriba). Una reentrega
+  // del MISMO anuncio no cumple ninguna: no toca nada ni baja otra imagen.
+  const ganaElClic = a.ctwaClid ? isNull(fila.ctwaClid) : undefined;
+  // Un origen sin clic (una publicación, una vista previa) nunca borra un clic
+  // guardado: ese clic es lo único que se le puede reportar a Meta.
+  const otroAnuncioMasNuevo = a.sourceId
+    ? and(
+        sql`${fila.sourceId} is distinct from ${a.sourceId}`,
+        lt(fila.createdAt, vistoEn),
+        a.ctwaClid ? undefined : isNull(fila.ctwaClid)
+      )
+    : undefined;
+  const reemplaza = or(ganaElClic, otroAnuncioMasNuevo);
+  const creadas = await (reemplaza
     ? insert.onConflictDoUpdate({
         target,
-        set: { ...campos, imageAssetId: null },
-        setWhere: isNull(schema.adAttribution.ctwaClid),
+        set: {
+          ...campos,
+          imageAssetId: null,
+          // La fecha de la tarjeta es la del anuncio que se enseña: cambia
+          // solo si cambió el anuncio, no cuando un clic completa el mismo.
+          createdAt: a.sourceId
+            ? sql`case when ${fila.sourceId} is distinct from ${a.sourceId} then ${sql.param(vistoEn, fila.createdAt)} else ${fila.createdAt} end`
+            : fila.createdAt,
+        },
+        setWhere: reemplaza,
       })
     : insert.onConflictDoNothing({ target })
   ).returning({ id: schema.adAttribution.id });
 
-  // Solo la fila nueva (o la mejorada con un clic) baja imagen: una reentrega
-  // no dispara otra descarga.
+  // Solo la fila nueva (o la reemplazada) baja imagen: una reentrega no
+  // dispara otra descarga.
   if (creadas[0] && a.sourceId && a.imageUrl) {
     const { organizationId, conversationId } = input;
     const sourceId = a.sourceId;
