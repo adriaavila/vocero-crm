@@ -27,6 +27,7 @@ import { planMeetsTier } from "@/lib/saas-plans";
 import { cn, initials } from "@/lib/utils";
 import { signOut } from "@/lib/auth/client";
 import { useEvents } from "@/components/use-events";
+import { pedirRefrescarEsperando } from "@/components/esperando/estado";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand-mark";
 // Capa de agencia: la cabecera del SaaS (all ● k + estado + número).
@@ -245,7 +246,12 @@ export function AppNav({
   // es UNA consulta, no tres.
   function scheduleUnread() {
     if (unreadTimer.current) clearTimeout(unreadTimer.current);
-    unreadTimer.current = setTimeout(() => void refetchUnread(), 400);
+    unreadTimer.current = setTimeout(() => {
+      void refetchUnread();
+      // Upstream 077 — el cintillo de «Esperando» relee con el mismo evento:
+      // así no abre otra conexión en vivo.
+      pedirRefrescarEsperando();
+    }, 400);
   }
 
   useEffect(() => {
@@ -258,6 +264,8 @@ export function AppNav({
   useEvents({
     onMessageNew: scheduleUnread,
     onConversationUpdated: scheduleUnread,
+    // Tras un corte, lo que pasó mientras tanto cambia quién espera.
+    onReconnect: scheduleUnread,
   });
 
   const sha = commit || BUILD_COMMIT;

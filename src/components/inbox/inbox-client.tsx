@@ -10,6 +10,8 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
 import { ConversationList } from "./conversation-list";
+import { useFijar } from "./use-fijar";
+import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
 import { ContactPanel } from "./contact-panel";
@@ -116,6 +118,8 @@ export function InboxClient({
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
   }, []);
+  // 070 — Chats fijados (de cada usuario).
+  const fijar = useFijar(conversations, setConversations, refetchConversations);
 
   // El hilo baja por páginas (la última primero): un chat de meses ya no se
   // descarga entero en cada envío. Releer trae la última página y la funde
@@ -188,6 +192,23 @@ export function InboxClient({
     [refetchMessages]
   );
 
+  // 079 — Mensaje al que saltar, elegido en el buscador de la Bandeja.
+  const [salto, setSalto] = useState<{ conversationId: string; messageId: string; nonce: number } | null>(null);
+  const abrirMensaje = useCallback(
+    (r: { conversationId: string; messageId: string }) => {
+      setSalto({ conversationId: r.conversationId, messageId: r.messageId, nonce: Date.now() });
+      if (selectedIdRef.current !== r.conversationId) select(r.conversationId);
+    },
+    [select]
+  );
+  const elegirConversacion = useCallback(
+    (id: string) => {
+      setSalto(null);
+      select(id);
+    },
+    [select]
+  );
+
   // Enlace directo desde Contactos/Pipeline: /inbox?contact=<id>
   const searchParams = useSearchParams();
   const contactParam = searchParams.get("contact");
@@ -196,6 +217,18 @@ export function InboxClient({
     const match = conversations?.find((c) => c.contact.id === contactParam);
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
+
+  // Upstream 077 — El aviso «Esperando» abre una conversación por su id:
+  // /inbox?conversation=<id>. Cada enlace se atiende una vez, aunque ya haya
+  // otra abierta (el aviso puede llegar con la Bandeja en otro chat).
+  const conversationParam = searchParams.get("conversation");
+  const atendido = useRef<string | null>(null);
+  useEffect(() => {
+    if (!conversationParam || atendido.current === conversationParam) return;
+    if (!conversations?.some((c) => c.id === conversationParam)) return;
+    atendido.current = conversationParam;
+    if (selectedIdRef.current !== conversationParam) select(conversationParam);
+  }, [conversationParam, conversations, select]);
 
   useEvents({
     onMessageNew: ({ conversationId, message }) => {
@@ -382,6 +415,11 @@ export function InboxClient({
           selected && "max-md:hidden"
         )}
       >
+        {fijar.error && (
+          <p data-aviso-fijar role="status" className="border-b px-4 py-2.5 text-xs text-danger-text">
+            {fijar.error}
+          </p>
+        )}
         <ConversationList
           conversations={conversations}
           channels={channels}
@@ -389,7 +427,9 @@ export function InboxClient({
           whatsappConnected={whatsappConnected}
           owner={owner}
           selectedId={selectedId}
-          onSelect={select}
+          onSelect={elegirConversacion}
+          onOpenMessage={abrirMensaje}
+          onTogglePin={(c) => void fijar.toggle(c)}
           onSeeded={() => void refetchConversations()}
         />
       </section>
@@ -440,6 +480,10 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
+              <PinHeaderButton
+                pinned={Boolean(selected.pinnedAt)}
+                onToggle={() => void fijar.toggle(selected)}
+              />
               {!panelOpen && (
                 <button
                   onClick={() => togglePanel(true)}
@@ -462,6 +506,7 @@ export function InboxClient({
               />
             )}
             <MessageThread
+              irA={salto?.conversationId === selected.id ? salto : null}
               messages={thread}
               hasMore={hasMore}
               loadingOlder={loadingOlder}

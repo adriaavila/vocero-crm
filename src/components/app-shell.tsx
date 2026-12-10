@@ -12,6 +12,8 @@ import type { SystemSnapshot } from "@/lib/estado";
 // Capa de agencia: el estado de la operación vive en todo el cascarón del SaaS.
 import { SystemStateProvider } from "@/components/agencia/allok/system-state";
 import { AllokShellBrand } from "@/components/agencia/allok/nav-head";
+import { AvisoEsperando } from "@/components/esperando/aviso-esperando";
+import type { AvisoEsperandoDto } from "@/lib/esperando";
 
 /**
  * Cascarón de la app en dos modos:
@@ -43,6 +45,7 @@ export function AppShell({
   systemState = null,
   allokBrand = false,
   productLabel = "allok",
+  esperando = null,
   helpHref = null,
   children,
 }: {
@@ -67,6 +70,11 @@ export function AppShell({
   allokBrand?: boolean;
   /** Nombre del producto ("allok" / "Rei"), resuelto en el servidor. */
   productLabel?: string;
+  /**
+   * Upstream 077 — Quién mira y qué eligió ver de «Esperando» (cintillo,
+   * aviso, sonido). Con null no se pinta ni el cintillo ni el aviso.
+   */
+  esperando?: ({ userId: string } & AvisoEsperandoDto) | null;
   /** «Ayuda» de la barra lateral (soporte de la marca); null la esconde. */
   helpHref?: string | null;
   children: React.ReactNode;
@@ -159,6 +167,13 @@ export function AppShell({
           <span className="ml-auto border-l pl-3 text-sm font-semibold text-text-2">{pageLabel}</span>
         </header>
 
+        {/* Upstream 077 — Clientes que esperan a una persona, desde cualquier pantalla. */}
+        {esperando && (
+          <AvisoEsperando
+            userId={esperando.userId}
+            inicial={{ modo: esperando.modo, sonido: esperando.sonido }}
+          />
+        )}
         <main id="main-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
       </div>
     </div>

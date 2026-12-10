@@ -2,6 +2,7 @@ import { count, eq, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
+  WINDOW_MS,
   systemState,
   type SystemSnapshot,
   type SystemState,
@@ -21,7 +22,8 @@ import { describeAgentSchedule } from "@/server/agencia/horario-texto";
 import { isAllokSaaSMode } from "@/lib/tenant-host";
 import { coverage, minuteInTz, nextDay, weekdayInTz, type Span } from "@/lib/cobertura";
 import { dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
-import { getPrioridades } from "@/server/agencia/prioridades";
+import { CANDIDATE_CAP, getPrioridades } from "@/server/agencia/prioridades";
+import type { EsperaDto } from "@/lib/esperando";
 import { getSetupProgress } from "@/server/agencia/setup-progress";
 import { orgVersion } from "@/server/events/bus";
 
@@ -84,7 +86,9 @@ function colaDeEspera(organizationId: string, agentLive: boolean): Promise<Queue
   if (hit && hit.version === version && now - hit.at < QUEUE_TTL_MS) return hit.value;
   // `light`: aquí solo importan los conteos, no el texto de las tarjetas. Se
   // guarda la PROMESA: dos pedidos simultáneos comparten una sola lectura.
-  const value = getPrioridades(organizationId, { agentOn: agentLive, light: true, limit: 0 });
+  // Con todas las tarjetas (no solo los conteos): la pestaña «Esperando» y el
+  // cintillo (upstream 077) leen quién espera de esta misma copia.
+  const value = getPrioridades(organizationId, { agentOn: agentLive, light: true, limit: CANDIDATE_CAP });
   cache.set(key, { at: now, version, value });
   value.catch(() => cache.delete(key));
   if (cache.size > 2_000) {
@@ -276,4 +280,33 @@ export async function getCentro(organizationId: string, stateById: Record<string
       offShift,
     },
   };
+}
+
+/**
+ * Upstream 077 — Quién espera a una persona, por conversación: la pestaña
+ * «Esperando» de la Bandeja, el cintillo y el aviso de los 15 minutos. Sale
+ * de LA regla de «esperando» (`prioridades.ts`, la misma cola que el punto
+ * del logotipo e Inicio), así que los tres cuentan lo mismo: ventana abierta
+ * y le toca a una persona (agente apagado o fuera de su turno, IA en pausa,
+ * traspaso, o 10 minutos sin respuesta).
+ *
+ * `desde`: el primer mensaje del cliente sin respuesta. `hasta`: cuándo se
+ * cierra la ventana para contestarle con texto libre.
+ */
+export async function esperasDelNegocio(
+  organizationId: string,
+  now: Date = new Date()
+): Promise<Map<string, EsperaDto & { nombre: string }>> {
+  const queue = await colaDeEspera(organizationId, await agentAnswersNow(organizationId, now));
+  const esperas = new Map<string, EsperaDto & { nombre: string }>();
+  for (const c of queue.cards) {
+    if (!c.windowOpen || c.handler !== "persona") continue;
+    esperas.set(c.conversationId, {
+      nombre: c.name,
+      desde: c.waitingSince,
+      // Del entrante, no de `remainingMs`: la cola es una copia de hasta 15 s.
+      hasta: new Date(Date.parse(c.lastInboundAt) + WINDOW_MS).toISOString(),
+    });
+  }
+  return esperas;
 }

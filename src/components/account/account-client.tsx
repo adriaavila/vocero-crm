@@ -12,7 +12,13 @@ import { useToast } from "@/components/ui/toast-provider";
 /** Solo el dueño: descargar los contactos y, en el SaaS, cómo cerrar la cuenta (`cerrar` null lo esconde). */
 export type TusDatos = { cerrar: { href: string; canal: string } | null };
 
-export function AccountClient({ tusDatos = null }: { tusDatos?: TusDatos | null }) {
+export function AccountClient({
+  extra = null,
+  tusDatos = null,
+}: {
+  extra?: React.ReactNode;
+  tusDatos?: TusDatos | null;
+}) {
   const notify = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -45,6 +51,8 @@ export function AccountClient({ tusDatos = null }: { tusDatos?: TusDatos | null 
             <Button disabled={saving || currentPassword.length < 8 || newPassword.length < 8 || confirmPassword.length < 8} onClick={() => void changePassword()}>{saving ? "Guardando…" : "Cambiar contraseña"}</Button>
           </CardContent>
         </Card>
+        {/* Upstream 077 — «Clientes esperando», de cada persona. */}
+        {extra && <div className="mt-4">{extra}</div>}
         {tusDatos && (
           <Card className="mt-4">
             <CardHeader><CardTitle className="flex items-center gap-2"><Download className="h-4 w-4 text-brand" />Tus datos</CardTitle><CardDescription>Tus contactos son tuyos: descárgalos cuando quieras, con su etapa, notas y ficha.</CardDescription></CardHeader>

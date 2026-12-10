@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Megaphone, Search, Sparkles, UserRound, X } from "lucide-react";
+import { Hourglass, Megaphone, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -13,6 +14,19 @@ import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatTime, previewText } from "./helpers";
+import { fijadosPrimero } from "@/lib/fijados";
+import { PinMark, PinRowButton } from "./pin-toggle";
+import { ResultadosMensajes, TituloSeccion } from "./resultados-mensajes";
+import { buscaEnMensajes } from "@/lib/busqueda-mensajes";
+import {
+  EVENTO_VER_ESPERANDO,
+  estaEsperando,
+  minutosDeEspera,
+  nivelDeEspera,
+  textoMinutos,
+} from "@/lib/esperando";
+import { useReloj } from "@/components/esperando/estado";
+import { COLOR_NIVEL } from "@/components/esperando/aviso-esperando";
 
 /* Puntos de etapa con la paleta de la landing: azul (el de la marca), ámbar, verde WhatsApp. */
 const STAGE_DOT: Record<string, string> = {
@@ -100,6 +114,8 @@ export function ConversationList({
   selectedId,
   onSelect,
   onSeeded,
+  onTogglePin,
+  onOpenMessage,
   saasMode = false,
   whatsappConnected = true,
   owner = false,
@@ -113,12 +129,35 @@ export function ConversationList({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onSeeded: () => void;
+  /** 070 — Fijar o desfijar el chat (de cada usuario). */
+  onTogglePin?: (conversation: ConversationDto) => void;
+  /** 079 — Abrir un mensaje encontrado por el buscador. Sin él, no se busca en mensajes. */
+  onOpenMessage?: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "anuncios">("all");
+  // Upstream 077 — «Esperando»: los clientes que esperan a una persona.
+  const [filter, setFilter] = useState<"all" | "unread" | "anuncios" | "esperando">("all");
+  // Los minutos de espera avanzan solos; no se pide nada al servidor.
+  const ahora = useReloj();
   const [stage, setStage] = useState<string>("all");
   const [inbox, setInbox] = useState<Channel | "all">("all");
   const inputRef = useRef<HTMLInputElement>(null);
+  // Upstream 077 — El cintillo y el aviso abren «Esperando» con
+  // `?vista=esperando` o, si la Bandeja ya está abierta, con un evento. Se
+  // quitan los filtros: lo que se ve tiene que ser lo que contó el cintillo.
+  const vista = useSearchParams().get("vista");
+  useEffect(() => {
+    const verEsperando = () => {
+      setFilter("esperando");
+      setStage("all");
+      setInbox("all");
+      if (inputRef.current) inputRef.current.value = "";
+      setQuery("");
+    };
+    if (vista === "esperando") verEsperando();
+    window.addEventListener(EVENTO_VER_ESPERANDO, verEsperando);
+    return () => window.removeEventListener(EVENTO_VER_ESPERANDO, verEsperando);
+  }, [vista]);
 
   /**
    * Rescate de lo tecleado ANTES de que hidratara el JS. La caja se pinta en
@@ -154,18 +193,29 @@ export function ConversationList({
   const unreadCount = inInbox.filter((c) => c.unreadCount > 0).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
+  // 077 — La misma regla que el cintillo, de la que más lleva a la que menos
+  // (aquí los fijados no suben: manda quién lleva más esperando).
+  const esperando = inInbox
+    .filter((c) => estaEsperando(c, ahora))
+    .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
+  // 070 — Los fijados del usuario arriba, en cualquier otra pestaña y filtro.
   const visible =
-    filter === "unread"
-      ? inInbox.filter((c) => c.unreadCount > 0)
-      : filter === "anuncios"
-        ? deAnuncios
-        : inInbox;
+    filter === "esperando"
+      ? esperando
+      : fijadosPrimero(
+          filter === "unread"
+            ? inInbox.filter((c) => c.unreadCount > 0)
+            : filter === "anuncios"
+              ? deAnuncios
+              : inInbox
+        );
   // Sin ninguna conversación de anuncio el filtro no aparece: a quien no
   // anuncia no se le pinta un botón que siempre dice 0. Si está elegido, se
   // queda, para poder salir de él aunque el contador baje a cero.
   const filtros: { id: typeof filter; label: string; count: number }[] = [
     { id: "all", label: "Todas", count: inInbox.length },
     { id: "unread", label: "No leídas", count: unreadCount },
+    { id: "esperando", label: "Esperando", count: esperando.length },
   ];
   if (deAnuncios.length > 0 || filter === "anuncios") {
     filtros.push({ id: "anuncios", label: "Anuncios", count: deAnuncios.length });
@@ -173,6 +223,7 @@ export function ConversationList({
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
   const multiChannel = channels.length > 1;
+  const enMensajes = onOpenMessage !== undefined && buscaEnMensajes(query);
 
   // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
   const stages: string[] = [];
@@ -229,7 +280,7 @@ export function ConversationList({
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
-            placeholder="Buscar por nombre o teléfono…"
+            placeholder={onOpenMessage ? "Buscar chats o mensajes…" : "Buscar por nombre o teléfono…"}
             aria-label="Buscar conversación"
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
@@ -264,9 +315,14 @@ export function ConversationList({
           >
             {f.label}
             <span
+              data-pestana-count={f.id}
               className={cn(
                 "rounded-[var(--chip-radius)] px-1.5 text-[11px]",
-                filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
+                filter === f.id
+                  ? "bg-brand-veil"
+                  : f.id === "esperando" && f.count > 0
+                    ? "bg-danger-tint font-bold text-danger-text"
+                    : "bg-secondary text-text-3"
               )}
             >
               {f.count}
@@ -297,21 +353,27 @@ export function ConversationList({
       </div>
 
       <div className="flex-1 overflow-y-auto">
+        {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
+            nunca filtran la lista de chats. */}
+        {enMensajes && <TituloSeccion>Chats</TituloSeccion>}
         {loading ? (
           <ConversationListSkeleton />
         ) : conversations.length === 0 ? (
           <EmptyState onSeeded={onSeeded} saasMode={saasMode} whatsappConnected={whatsappConnected} owner={owner} />
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
-            Sin resultados para este filtro.
+            {filter === "esperando"
+              ? "Nadie espera a una persona ahora mismo."
+              : "Sin resultados para este filtro."}
           </p>
         ) : (
-          <ul>
+          <ul data-lista-chats>
             {visible.map((c) => {
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
+              const minutos = estaEsperando(c, ahora) ? minutosDeEspera(c.espera!.desde, ahora) : null;
               return (
-                <li key={c.id} className="relative border-b border-border">
+                <li key={c.id} className="group relative border-b border-border">
                   {active && (
                     <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
                   )}
@@ -343,10 +405,11 @@ export function ConversationList({
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 font-mono text-[10.5px] tracking-[0.02em]",
+                            "flex shrink-0 items-center gap-1 font-mono text-[10.5px] tracking-[0.02em]",
                             unread ? "font-semibold text-brand" : "text-text-3"
                           )}
                         >
+                          <PinMark pinned={Boolean(c.pinnedAt)} />
                           {formatTime(c.lastMessageAt)}
                         </span>
                       </span>
@@ -386,11 +449,27 @@ export function ConversationList({
                             La atiendes tú
                           </span>
                         )}
-                        {c.handoffAt && c.handoffReason !== "manual_reply" && (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
-                            <UserRound className="h-3 w-3" strokeWidth={1.7} />
-                            Atención humana
+                        {minutos !== null ? (
+                          // Upstream 077 — Espera a una persona: cuánto lleva, con color.
+                          <span
+                            data-espera={minutos}
+                            title="Espera a una persona desde su primer mensaje sin respuesta"
+                            className={cn(
+                              "inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border px-2 py-0.5 text-[11px] font-semibold",
+                              COLOR_NIVEL[nivelDeEspera(minutos)]
+                            )}
+                          >
+                            <Hourglass className="h-3 w-3" strokeWidth={1.8} />
+                            Espera · {textoMinutos(minutos)}
                           </span>
+                        ) : (
+                          c.handoffAt &&
+                          c.handoffReason !== "manual_reply" && (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--chip-radius)] border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
+                              <UserRound className="h-3 w-3" strokeWidth={1.7} />
+                              Atención humana
+                            </span>
+                          )
                         )}
                         {c.anuncio && (
                           <span
@@ -407,10 +486,16 @@ export function ConversationList({
                       </span>
                     </span>
                   </button>
+                  {onTogglePin && (
+                    <PinRowButton pinned={Boolean(c.pinnedAt)} onToggle={() => onTogglePin(c)} />
+                  )}
                 </li>
               );
             })}
           </ul>
+        )}
+        {enMensajes && (
+          <ResultadosMensajes query={query} multiChannel={multiChannel} onOpen={onOpenMessage!} />
         )}
       </div>
     </div>

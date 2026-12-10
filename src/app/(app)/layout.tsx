@@ -17,6 +17,7 @@ import { getOrganizationBilling } from "@/server/saas/billing";
 import { planInForce } from "@/lib/plan-estado";
 // Capa de agencia: el estado de la operación (el punto de all ● k).
 import { getSystemState } from "@/server/agencia/estado";
+import { avisoEsperandoDeCookie, ESPERANDO_COOKIE } from "@/lib/esperando";
 import { appHelpUrl } from "@/components/agencia/allok/setup-contact";
 
 export default async function AppLayout({
@@ -54,6 +55,10 @@ export default async function AppLayout({
   const theme = normalizeThemePreference(
     (await cookies()).get(THEME_COOKIE)?.value
   );
+  // Upstream 077 — Qué ve esta persona de «Esperando» (cintillo, aviso,
+  // sonido) se resuelve aquí para que el primer pintado ya lo sepa. Vive en su
+  // cookie, como el tema; sin ella, lo de siempre: cintillo y aviso con sonido.
+  const avisoEsperando = avisoEsperandoDeCookie((await cookies()).get(ESPERANDO_COOKIE)?.value);
 
   return (
     <AppShell
@@ -74,6 +79,7 @@ export default async function AppLayout({
       systemState={systemState}
       allokBrand={allokBrand}
       productLabel={brand().name}
+      esperando={{ userId: session.userId, ...avisoEsperando }}
       helpHref={saasMode && allokBrand ? appHelpUrl() : null}
     >
       <ToastProvider>{children}</ToastProvider>

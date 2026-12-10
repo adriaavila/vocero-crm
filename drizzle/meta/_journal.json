@@ -274,6 +274,13 @@
       "when": 1796840332937,
       "tag": "9026_plain_tyger_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 9027,
+      "version": "7",
+      "when": 1796870105331,
+      "tag": "0028_fijar_chats",
+      "breakpoints": true
     }
   ]
 }
