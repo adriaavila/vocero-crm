@@ -132,7 +132,15 @@ try {
   const page = await ctx.newPage();
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
-  await page.goto(`${BASE}/inbox`, { waitUntil: "domcontentloaded" });
+  // El aviso flotante sale FUERA de la Bandeja: dentro tapaba «Enviar».
+  await page.goto(`${BASE}/account`, { waitUntil: "domcontentloaded" });
+  const aviso = page.locator("[data-esperando-aviso]");
+  ok("sale el aviso de los 15 min", await until(async () => aviso.isVisible(), 20000));
+  ok("y nombra a quien espera", /Espera1|clientes llevan/.test(await aviso.innerText().catch(() => "")), await aviso.innerText().catch(() => ""));
+  await page.screenshot({ path: ".tmp/e2e-esperando-aviso.png" }).catch(() => {});
+  await aviso.locator("[data-esperando-atender]").click();
+  // Con varias esperas «Atender» abre la pestaña; con una, la conversación.
+  ok("«Atender» lleva a la pestaña o al chat", await until(async () => /\/inbox.*vista=esperando/.test(page.url())), page.url());
   const pestana = page.getByRole("button", { name: /^Esperando/ });
   await pestana.waitFor({ timeout: 30000 });
   ok(
@@ -153,17 +161,14 @@ try {
     await marca1.innerText().catch(() => "sin marca")
   );
   ok("y va en rojo", /danger/.test((await marca1.getAttribute("class")) ?? ""));
-  const aviso = page.locator("[data-esperando-aviso]");
-  ok("sale el aviso de los 15 min", await until(async () => aviso.isVisible(), 10000));
-  ok("y nombra a quien espera", /Espera1|clientes llevan/.test(await aviso.innerText().catch(() => "")), await aviso.innerText().catch(() => ""));
+  ok("en la Bandeja no flota el aviso (no tapa «Enviar»)", !(await aviso.isVisible().catch(() => false)));
   await page.screenshot({ path: ".tmp/e2e-esperando-escritorio.png" }).catch(() => {});
-  await aviso.locator("[data-esperando-atender]").click();
-  // Con varias esperas «Atender» abre la pestaña; con una, la conversación.
-  ok("«Atender» lleva a la pestaña o al chat", await until(async () => /vista=esperando/.test(page.url())), page.url());
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /^Esperando/ }).waitFor({ timeout: 30000 });
+  await page.goto(`${BASE}/account`, { waitUntil: "domcontentloaded" });
+  await cintillo.waitFor({ timeout: 30000 });
   await sleep(2500);
-  ok("al recargar el aviso no se repite", !(await aviso.isVisible().catch(() => false)));
+  ok("al volver el aviso no se repite", !(await aviso.isVisible().catch(() => false)));
+  await page.goto(`${BASE}/inbox?vista=esperando`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /^Esperando/ }).waitFor({ timeout: 30000 });
 
   // ---------- 3 ----------
   console.log("\n== 3 · El equipo contesta desde la Bandeja ==");

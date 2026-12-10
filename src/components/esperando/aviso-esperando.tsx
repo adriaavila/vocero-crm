@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell, BellOff, Hourglass, X } from "lucide-react";
 import {
   claveDeEspera,
@@ -76,6 +76,9 @@ export function AvisoEsperando({
   inicial: AvisoEsperandoDto;
 }) {
   const router = useRouter();
+  // En la Bandeja la tarjeta flotante tapaba el botón «Enviar», justo lo que
+  // hace falta para atender. Ahí ya avisan el cintillo, la pestaña y el sonido.
+  const enBandeja = usePathname()?.startsWith("/inbox") ?? false;
   const esperas = useEsperas();
   const [ajuste, setAjuste] = useState<AvisoEsperandoDto>(inicial);
   const sonidoRef = useRef(inicial.sonido);
@@ -179,7 +182,7 @@ export function AvisoEsperando({
         </div>
       )}
 
-      {mostrarAviso && (
+      {mostrarAviso && !enBandeja && (
         <div
           role="alertdialog"
           aria-labelledby="esperando-aviso-titulo"

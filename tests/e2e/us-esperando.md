@@ -14,8 +14,9 @@ despedida de la IA o de Nea no cuenta como respuesta.
    con el mismo número. Escribir otra vez no reinicia la espera.
 2. Pasados 15 min: su fila dice «Espera · N min» en rojo (neutro < 5, ámbar
    5–14), la pestaña lo pone primero y sale el aviso (con sonido si la
-   persona lo dejó encendido). «Atender» abre la conversación o la pestaña.
-   Al recargar, el aviso no se repite.
+   persona lo dejó encendido). La tarjeta flotante sale fuera de la Bandeja
+   (dentro tapaba «Enviar»; ahí avisan el cintillo, la pestaña y el sonido).
+   «Atender» abre la conversación o la pestaña. Al volver, el aviso no se repite.
 3. Una persona contesta desde la Bandeja: sale de «Esperando».
 4. En Mi cuenta → «Clientes esperando», cada persona elige cintillo y aviso,
    solo el aviso o nada, y si suena (cookie, sin migración). La pestaña queda
