@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { PeriodError } from "@/server/analytics/period";
+import { leadsPorAnuncio } from "@/server/agencia/seguimiento-anuncios";
 
 /**
  * Capa de agencia (fork) — seguimiento de solo lectura para un asistente
@@ -45,6 +47,28 @@ export function claveValida(req: Request): boolean {
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Clave en la URL, para clientes MCP que no dejan poner cabeceras (los
+ * conectores personalizados de Claude: OAuth o nada). Es OTRA clave
+ * (`SEGUIMIENTO_MCP_URL_KEY`), no la de la cabecera: una URL termina en logs y
+ * en historiales, y así se puede rotar sola sin tocar a Hermes. Sin ella, la
+ * ruta con clave en la URL responde 404.
+ */
+export function claveDeUrlValida(clave: string | null | undefined): boolean {
+  const expected = process.env.SEGUIMIENTO_MCP_URL_KEY?.trim() ?? "";
+  if (expected.length < MIN_KEY_LENGTH) return false;
+  const provided = (clave ?? "").trim();
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Encendida la ruta con clave en la URL: módulo encendido + su clave propia. */
+export function urlKeyConfigurada(): boolean {
+  return (process.env.SEGUIMIENTO_MCP_URL_KEY?.trim() ?? "").length >= MIN_KEY_LENGTH;
 }
 
 // ---------------------------------------------------------------------------
@@ -471,6 +495,20 @@ export const HERRAMIENTAS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
+  {
+    name: "leads_por_anuncio",
+    description:
+      "Embudo por anuncio de Meta (solo lectura): por cada ID de anuncio (el mismo ID que da Meta Ads), cuántas personas llegaron por él entre desde y hasta (fechas AAAA-MM-DD inclusivas, en la zona del negocio; por defecto los últimos 30 días), cuántas son nuevas y cuántas volvieron, en qué etapa del embudo están hoy (por nombre de etapa), ganados, perdidos y cuántas agendaron o hicieron una visita desde que llegaron. Solo conteos, sin datos personales.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        desde: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+        hasta: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+  },
 ] as const;
 
 export type Consultas = {
@@ -478,6 +516,7 @@ export type Consultas = {
   conversacion: typeof conversacionDeContacto;
   visitas: typeof visitasProximas;
   resumen: typeof resumenPipeline;
+  anuncios: typeof leadsPorAnuncio;
 };
 
 const consultasReales: Consultas = {
@@ -485,6 +524,7 @@ const consultasReales: Consultas = {
   conversacion: conversacionDeContacto,
   visitas: visitasProximas,
   resumen: resumenPipeline,
+  anuncios: leadsPorAnuncio,
 };
 
 function ok(id: JsonRpcRequest["id"], result: unknown) {
@@ -549,6 +589,18 @@ export async function atenderMcp(
             return ok(body.id, texto(await consultas.visitas(organizationId, num(args.dias, 2, 1, 14))));
           case "resumen_pipeline":
             return ok(body.id, texto(await consultas.resumen(organizationId)));
+          case "leads_por_anuncio": {
+            const fecha = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+            try {
+              return ok(
+                body.id,
+                texto(await consultas.anuncios(organizationId, { desde: fecha(args.desde), hasta: fecha(args.hasta) })),
+              );
+            } catch (e) {
+              if (e instanceof PeriodError) return ok(body.id, texto({ error: e.message }, true));
+              throw e;
+            }
+          }
           default:
             return err(body.id, -32602, "Herramienta desconocida");
         }
@@ -560,4 +612,30 @@ export async function atenderMcp(
     default:
       return err(body.id, -32601, "Método no soportado");
   }
+}
+
+/**
+ * El cuerpo de un POST ya autenticado: parsea JSON-RPC y responde. Lo usan la
+ * ruta con cabecera y la de clave en la URL, que solo difieren en cómo
+ * autentican.
+ */
+export async function responderPost(req: Request, organizationId: string): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON inválido" } },
+      { status: 400 },
+    );
+  }
+  if (Array.isArray(body)) {
+    return Response.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Lotes no soportados" } },
+      { status: 400 },
+    );
+  }
+  const respuesta = await atenderMcp(body as JsonRpcRequest, organizationId);
+  if (!respuesta) return new Response(null, { status: 202 });
+  return Response.json(respuesta);
 }

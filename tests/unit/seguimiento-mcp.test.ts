@@ -4,6 +4,7 @@ vi.mock("@/lib/db", () => ({ getDb: () => ({}), schema: {} }));
 
 import {
   atenderMcp,
+  claveDeUrlValida,
   claveValida,
   linkWhatsApp,
   motivoDeSeguimiento,
@@ -15,6 +16,9 @@ import {
   type Pendiente,
 } from "@/server/agencia/seguimiento-mcp";
 import { POST, GET } from "@/app/api/seguimiento/mcp/route";
+import { POST as POST_URL, GET as GET_URL } from "@/app/api/seguimiento/mcp/[clave]/route";
+import { agruparPorAnuncio, type FilaAnuncio } from "@/server/agencia/seguimiento-anuncios";
+import { PeriodError } from "@/server/analytics/period";
 
 const KEY = "k".repeat(32);
 
@@ -46,6 +50,10 @@ const fakeConsultas = (): Consultas & { calls: unknown[][] } => {
       calls.push(["resumen", ...a]);
       return { etapas: [] };
     }) as Consultas["resumen"],
+    anuncios: (async (...a: unknown[]) => {
+      calls.push(["anuncios", ...a]);
+      return { desde: "2026-12-10", hasta: "2026-12-10", zona_horaria: "America/La_Paz", total_llegadas: 0, anuncios: [] };
+    }) as Consultas["anuncios"],
   };
 };
 
@@ -116,7 +124,13 @@ describe("protocolo MCP", () => {
       result: { tools: { name: string; annotations: { readOnlyHint: boolean } }[] };
     };
     const names = r.result.tools.map((t) => t.name);
-    expect(names).toEqual(["pendientes_de_seguimiento", "conversacion", "visitas_proximas", "resumen_pipeline"]);
+    expect(names).toEqual([
+      "pendientes_de_seguimiento",
+      "conversacion",
+      "visitas_proximas",
+      "resumen_pipeline",
+      "leads_por_anuncio",
+    ]);
     expect(r.result.tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
   });
 
@@ -179,6 +193,110 @@ describe("protocolo MCP", () => {
       fakeConsultas(),
     )) as { error: { code: number } };
     expect(b.error.code).toBe(-32602);
+  });
+});
+
+describe("clave en la URL (conector de Claude)", () => {
+  const URL_KEY = "u".repeat(32);
+  const ctx = (clave: string) => ({ params: Promise.resolve({ clave }) });
+  const reqUrl = (body: unknown) =>
+    new Request("http://localhost/api/seguimiento/mcp/x", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  it("404 sin SEGUIMIENTO_MCP_URL_KEY aunque el módulo esté encendido", async () => {
+    vi.stubEnv("SEGUIMIENTO_MCP_KEY", KEY);
+    vi.stubEnv("SEGUIMIENTO_MCP_ORG", "org_1");
+    vi.stubEnv("SEGUIMIENTO_MCP_URL_KEY", "");
+    expect((await POST_URL(reqUrl({ jsonrpc: "2.0", id: 1, method: "ping" }), ctx(KEY))).status).toBe(404);
+  });
+
+  it("la clave de cabecera no sirve en la URL; la de URL sí; la equivocada da 404", async () => {
+    vi.stubEnv("SEGUIMIENTO_MCP_KEY", KEY);
+    vi.stubEnv("SEGUIMIENTO_MCP_ORG", "org_1");
+    vi.stubEnv("SEGUIMIENTO_MCP_URL_KEY", URL_KEY);
+    expect(claveDeUrlValida(KEY)).toBe(false);
+    expect(claveDeUrlValida(URL_KEY)).toBe(true);
+    expect((await POST_URL(reqUrl({ jsonrpc: "2.0", id: 1, method: "ping" }), ctx(KEY))).status).toBe(404);
+    const ok = await POST_URL(reqUrl({ jsonrpc: "2.0", id: 1, method: "ping" }), ctx(URL_KEY));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
+    expect((await GET_URL(reqUrl({}), ctx(URL_KEY))).status).toBe(405);
+  });
+
+  it("apagado si falta el módulo aunque haya clave de URL", async () => {
+    vi.stubEnv("SEGUIMIENTO_MCP_KEY", "");
+    vi.stubEnv("SEGUIMIENTO_MCP_URL_KEY", URL_KEY);
+    expect((await POST_URL(reqUrl({ jsonrpc: "2.0", id: 1, method: "ping" }), ctx(URL_KEY))).status).toBe(404);
+  });
+});
+
+describe("leads por anuncio", () => {
+  it("tools/call pasa las fechas y la organización configurada", async () => {
+    const c = fakeConsultas();
+    await atenderMcp(
+      {
+        jsonrpc: "2.0",
+        id: 11,
+        method: "tools/call",
+        params: { name: "leads_por_anuncio", arguments: { desde: " 2026-12-10 ", hasta: "" } },
+      },
+      "org_1",
+      c,
+    );
+    expect(c.calls[0]).toEqual(["anuncios", "org_1", { desde: "2026-12-10", hasta: null }]);
+  });
+
+  it("fechas inválidas → isError con el mensaje legible", async () => {
+    const c = fakeConsultas();
+    c.anuncios = (async () => {
+      throw new PeriodError("Fechas inválidas: usa el formato AAAA-MM-DD");
+    }) as Consultas["anuncios"];
+    const r = (await atenderMcp(
+      { jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "leads_por_anuncio", arguments: { desde: "ayer" } } },
+      "org_1",
+      c,
+    )) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(r.result.isError).toBe(true);
+    expect(r.result.content[0]!.text).toContain("AAAA-MM-DD");
+  });
+
+  it("agrupa por anuncio: llegadas, nuevos/volvieron, etapas, visitas", () => {
+    const f = (o: Partial<FilaAnuncio>): FilaAnuncio => ({
+      sourceId: "ad_A3",
+      headline: "Alquiler pagado",
+      contactoNuevo: true,
+      etapa: "Nuevo",
+      etapaTipo: "open",
+      visitasAgendadas: 0,
+      visitasRealizadas: 0,
+      ...o,
+    });
+    const out = agruparPorAnuncio([
+      f({}),
+      f({ etapa: "Interesado", visitasAgendadas: 1 }),
+      f({ etapa: "Interesado", contactoNuevo: false, visitasAgendadas: 2, visitasRealizadas: 1 }),
+      f({ sourceId: "ad_B3", headline: null, etapa: null, etapaTipo: null }),
+      f({ sourceId: "ad_B3", headline: "5 %", etapa: "Ganado", etapaTipo: "won" }),
+    ]);
+    expect(out.map((r) => r.anuncio_id)).toEqual(["ad_A3", "ad_B3"]);
+    expect(out[0]).toEqual({
+      anuncio_id: "ad_A3",
+      titulo: "Alquiler pagado",
+      llegadas: 3,
+      nuevos: 2,
+      volvieron: 1,
+      por_etapa: { Nuevo: 1, Interesado: 2 },
+      ganados: 0,
+      perdidos: 0,
+      con_visita_agendada: 2,
+      con_visita_realizada: 1,
+    });
+    expect(out[1]!.titulo).toBe("5 %");
+    expect(out[1]!.por_etapa).toEqual({ sin_etapa: 1, Ganado: 1 });
+    expect(out[1]!.ganados).toBe(1);
   });
 });
 
