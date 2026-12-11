@@ -123,7 +123,10 @@ mandárselo a Kevin como PR: lo que él acepte deja de ser un conflicto futuro.
   (`SEGUIMIENTO_MCP_ORG`) para que un asistente como Hermes arme la lista de
   seguimiento del día. Solo lee, nunca envía; teléfonos con los últimos 4
   dígitos y el completo solo dentro de `wa_link` (wa.me); apagado (404) sin
-  las variables. Ver docs/seguimiento-mcp.md.
+  las variables. `leads_por_anuncio` da el embudo por ID de anuncio de Meta
+  (`server/agencia/seguimiento-anuncios.ts`) para medir campañas; la ruta
+  `/api/seguimiento/mcp/[clave]` (clave propia `SEGUIMIENTO_MCP_URL_KEY`) es
+  para conectores que no dejan poner cabeceras. Ver docs/seguimiento-mcp.md.
 - **Controles de piloto**: mensajes de activación, allowlist de números,
   proveedor de IA por organización, prueba real por WhatsApp (WAHA).
 
